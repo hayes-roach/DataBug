@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-11-30
+
 ### Added
 
 - *New console* in the explorer's right-click menu on a schema, an object folder, a table, a view or a routine: a console on that connection, in that schema

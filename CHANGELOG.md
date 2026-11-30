@@ -15,6 +15,10 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 - The top bar's editor and results toggles swapped icons: the console (`>_`) is the editor, the page is the results
 
+### Security
+
+- curve25519-dalek 5.1.0, used by SSH tunnels (RUSTSEC-2026-0620)
+
 ## [0.21.0] - 2026-11-25
 
 ### Changed

@@ -40,11 +40,11 @@ pub enum Icon {
     Clock,
     /// a database cylinder: the console's database and schema
     Schema,
-    /// a page of text: the console editor
+    /// a page of rows: results and output
     Page,
     /// a list of rows: the Consoles panel
     List,
-    /// a window with a `>_` prompt: results and output
+    /// a window with a `>_` prompt: the console editor
     Terminal,
 }
 

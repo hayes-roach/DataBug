@@ -13,6 +13,8 @@ use std::rc::Rc;
 
 pub enum Action {
     NewConsole(String),
+    /// A new console on the connection, in this schema.
+    NewConsoleIn(String, String),
     SelectTop(String, String, String),
     OpenDdl(String, String, String),
     Refresh(String),
@@ -1295,8 +1297,19 @@ fn schema_picker(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, cfg: &C
     });
 }
 
+/// "New console" at the top of a schema's (or its objects') right-click
+/// menu: a console on the connection with that schema current.
+fn new_console_item(ui: &mut egui::Ui, cfg: &ConnectionConfig, schema: &str, actions: &mut Vec<Action>) {
+    if ui.button("New console").on_hover_text(format!("Open a console on {} in {schema}", cfg.name)).clicked() {
+        actions.push(Action::NewConsoleIn(cfg.id.clone(), schema.to_string()));
+        ui.close_menu();
+    }
+    ui.separator();
+}
+
 fn schema_menu(resp: egui::Response, cfg: &ConnectionConfig, schema: &str, actions: &mut Vec<Action>) {
     resp.context_menu(|ui| {
+        new_console_item(ui, cfg, schema, actions);
         if cfg.kind != DbKind::MongoDb {
             if ui.button("New table…").clicked() {
                 actions.push(Action::NewTable(cfg.id.clone(), schema.to_string()));
@@ -1337,14 +1350,13 @@ fn schema_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &L
             continue;
         }
         let r = row(ui, p, st, logos, &gk, depth, true, Glyph::Group(kind), kind.group_label(), &n.to_string(), false, false);
-        if kind == ObjectKind::Table && cfg.kind != DbKind::MongoDb {
-            r.resp.context_menu(|ui| {
-                if ui.button("New table…").clicked() {
-                    actions.push(Action::NewTable(cfg.id.clone(), s.name.clone()));
-                    ui.close_menu();
-                }
-            });
-        }
+        r.resp.context_menu(|ui| {
+            new_console_item(ui, cfg, &s.name, actions);
+            if kind == ObjectKind::Table && cfg.kind != DbKind::MongoDb && ui.button("New table…").clicked() {
+                actions.push(Action::NewTable(cfg.id.clone(), s.name.clone()));
+                ui.close_menu();
+            }
+        });
         if !is_open(st, &gk, filtering) {
             continue;
         }
@@ -1380,6 +1392,7 @@ fn schema_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &L
                 let runnable = databug_sql::ddl::exec_template(cfg.kind.dialect(), &s.name, &o.name, o.kind, &o.detail).is_some();
                 let obj = o.clone();
                 tip(st, r.resp, format!("{} {}.{}{}", o.kind.label(), s.name, o.name, if o.detail.is_empty() { String::new() } else { format!(" {}", detail) })).context_menu(|ui| {
+                    new_console_item(ui, cfg, &s.name, actions);
                     if runnable {
                         let label = match (cfg.kind, obj.kind) {
                             (DbKind::MsSql, ObjectKind::Procedure | ObjectKind::ClrProcedure) => "Execute (EXEC)…",
@@ -1450,6 +1463,7 @@ fn table_node(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Lo
     let sql = cfg.kind != DbKind::MongoDb;
     tip(st, r.resp, format!("{} {}.{} · {} columns\nDouble-click to open the first 100 rows", t.kind.label(), schema, t.name, t.columns.len()))
         .context_menu(|ui| {
+            new_console_item(ui, cfg, schema, actions);
             if ui.button("Open first 100 rows").clicked() {
                 actions.push(Action::SelectTop(cfg.id.clone(), schema.to_string(), t.name.clone()));
                 ui.close_menu();

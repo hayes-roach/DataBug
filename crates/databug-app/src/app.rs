@@ -1585,6 +1585,14 @@ impl DataBugApp {
             Action::NewConsole(id) => {
                 self.open_console(&id, None, ctx);
             }
+            Action::NewConsoleIn(id, schema) => {
+                let ti = self.open_console(&id, None, ctx);
+                // Mongo and Redis consoles have no schema to switch to
+                let schemas = self.conn(&id).map(|c| !matches!(c.kind.dialect(), Dialect::Mongo | Dialect::Redis)).unwrap_or(false);
+                if schemas && !schema.is_empty() {
+                    self.set_tab_schema(ti, schema);
+                }
+            }
             Action::SelectTop(id, schema, table) => {
                 let Some(cfg) = self.conn(&id).cloned() else { return };
                 let default = self.catalog(&id).map(|c| c.default_schema.clone()).unwrap_or_default();
@@ -3205,9 +3213,9 @@ impl DataBugApp {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (icon, on, tip) in [
                     (Icon::Schema, &mut views.explorer, "Database explorer"),
-                    (Icon::Page, &mut views.editor, "Console editor"),
+                    (Icon::Terminal, &mut views.editor, "Console editor"),
                     (Icon::List, &mut views.consoles, "Consoles"),
-                    (Icon::Terminal, &mut views.results, "Results and output"),
+                    (Icon::Page, &mut views.results, "Results and output"),
                 ] {
                     let state = if *on { "shown: click to hide" } else { "hidden: click to show" };
                     if tb::toggle(ui, p, icon, *on).on_hover_text(format!("{tip} ({state})")).clicked() {
@@ -4388,6 +4396,14 @@ impl DataBugApp {
                             self.explorer.open_key(format!("s:{id}:reporting"));
                             self.explorer.request_picker(&id);
                         }
+                        "console-in" => {
+                            // "New console" from a schema's menu: the SQL Server
+                            // connection's sales schema (or the first connection's main)
+                            let target = self.connections.iter().find(|c| c.kind == DbKind::MsSql).map(|c| (c.id.clone(), "sales")).or_else(|| self.connections.first().map(|c| (c.id.clone(), "main")));
+                            if let Some((id, schema)) = target {
+                                self.apply(Action::NewConsoleIn(id, schema.to_string()), ctx);
+                            }
+                        }
                         "ssh-dialog" => {
                             let mut cfg = ConnectionConfig::new(DbKind::Postgres);
                             cfg.name = "Orders (production)".into();
@@ -4955,7 +4971,23 @@ impl DataBugApp {
                     if let Some(tab) = self.tabs.get_mut(self.active) {
                         let entry = self.catalogs.get(&tab.conn_id);
                         let gen = entry.map(|e| e.generation).unwrap_or(0);
-                        tab.editor.show(ui, &p, entry.map(|e| &e.catalog), gen, self.settings.auto_complete, self.settings.code_font_size);
+                        // the connection's other databases (shown in the explorer), by
+                        // name, for completing db.schema.table
+                        let base = ConnectionConfig::base_id(&tab.conn_id).to_string();
+                        let base_db = self.databases.get(&base).map(|d| d.current.clone()).filter(|d| !d.is_empty()).or_else(|| self.connections.iter().find(|c| c.id == base).map(|c| c.effective_database()).filter(|d| !d.is_empty()));
+                        let others: Vec<(String, &Catalog)> = self
+                            .catalogs
+                            .iter()
+                            .filter(|(k, _)| ConnectionConfig::base_id(k) == base)
+                            .filter_map(|(k, e)| {
+                                let db = match k.split_once('@') {
+                                    Some((_, db)) => db.to_string(),
+                                    None => base_db.clone()?,
+                                };
+                                Some((db, &e.catalog))
+                            })
+                            .collect();
+                        tab.editor.show(ui, &p, entry.map(|e| &e.catalog), &others, gen, self.settings.auto_complete, self.settings.code_font_size);
                         if let Some(q) = tab.editor.search_database.take() {
                             actions.push(Action::SearchDatabase);
                             self.pending_search = Some(q);

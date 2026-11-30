@@ -17,7 +17,7 @@ pub mod rename;
 pub mod split;
 
 pub use analyze::{changes_schema, classify, dangers, inspect, name_at, single_table_source, table_refs, Danger, Diagnostic, Severity, StatementKind, TableRef};
-pub use complete::{complete, Completion, CompletionItem, ItemKind};
+pub use complete::{complete, complete_in, Completion, CompletionItem, ItemKind};
 pub use format::format_sql;
 pub use lexer::{tokenize, TokKind, Token};
 pub use split::{split_batches, split_statements, statement_at, statement_parts};

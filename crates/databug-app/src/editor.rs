@@ -6,7 +6,7 @@ use eframe::egui::{self, text::CCursor, text::CCursorRange, Color32, CornerRadiu
 use std::ops::Range;
 use std::sync::Arc;
 use databug_core::{Catalog, Dialect};
-use databug_sql::{complete, inspect, tokenize, CompletionItem, Diagnostic, ItemKind, Severity, TokKind};
+use databug_sql::{inspect, tokenize, CompletionItem, Diagnostic, ItemKind, Severity, TokKind};
 
 struct Popup {
     items: Vec<CompletionItem>,
@@ -544,8 +544,8 @@ impl Editor {
         self.diagnostics.iter().position(|d| d.severity == Severity::Error && d.range.start <= at && at <= d.range.end)
     }
 
-    fn open_completion(&mut self, catalog: Option<&Catalog>, explicit: bool) {
-        let c = complete(&self.text, self.cursor, catalog, self.dialect);
+    fn open_completion(&mut self, catalog: Option<&Catalog>, others: &[(String, &Catalog)], explicit: bool) {
+        let c = databug_sql::complete_in(&self.text, self.cursor, catalog, others, self.dialect);
         if c.items.is_empty() || (!explicit && c.prefix.is_empty() && !self.text[..self.cursor].ends_with('.')) {
             self.popup = None;
             return;
@@ -682,7 +682,10 @@ impl Editor {
     }
 
     /// Draw the editor. `catalog_gen` changes whenever the catalog is refreshed.
-    pub fn show(&mut self, ui: &mut egui::Ui, p: &Palette, catalog: Option<&Catalog>, catalog_gen: u64, auto_complete: bool, font_size: f32) {
+    /// `others`: the schemas of the connection's other databases, by name, for
+    /// completing fully qualified names (`otherdb.dbo.customers`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn show(&mut self, ui: &mut egui::Ui, p: &Palette, catalog: Option<&Catalog>, others: &[(String, &Catalog)], catalog_gen: u64, auto_complete: bool, font_size: f32) {
         let scoped = self.scoped_catalog(catalog, catalog_gen);
         let catalog = scoped.as_deref().or(catalog);
         if self.pending_paste {
@@ -1102,12 +1105,12 @@ impl Editor {
 
         // ---- completion: open / refresh / close ----
         if explicit_complete {
-            self.open_completion(catalog, true);
+            self.open_completion(catalog, others, true);
         } else if changed {
             let before = self.text[..self.cursor.min(self.text.len())].chars().next_back();
             let typing_word = before.map(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == '$').unwrap_or(false);
             if typing_word && (auto_complete || self.popup.is_some()) {
-                self.open_completion(catalog, false);
+                self.open_completion(catalog, others, false);
             } else {
                 self.popup = None;
             }
@@ -1210,7 +1213,7 @@ mod tests {
             egui::SidePanel::right("run").exact_width(200.0).show(ctx, |ui| {
                 clicked = ui.add_sized([120.0, 40.0], egui::Button::new("Run")).clicked();
             });
-            egui::CentralPanel::default().show(ctx, |ui| ed.show(ui, &p, cat, 1, false, 14.0));
+            egui::CentralPanel::default().show(ctx, |ui| ed.show(ui, &p, cat, &[], 1, false, 14.0));
         });
         clicked
     }

@@ -117,6 +117,13 @@ fn table_kind(t: &TableInfo) -> ItemKind {
 }
 
 pub fn complete(src: &str, cursor: usize, catalog: Option<&Catalog>, dialect: Dialect) -> Completion {
+    complete_in(src, cursor, catalog, &[], dialect)
+}
+
+/// `complete` with the schemas of the connection's other databases (by
+/// database name), for fully qualified names: `otherdb.` offers its schemas,
+/// `otherdb.dbo.` its tables, and an alias of one of them its columns.
+pub fn complete_in(src: &str, cursor: usize, catalog: Option<&Catalog>, others: &[(String, &Catalog)], dialect: Dialect) -> Completion {
     let cursor = cursor.min(src.len());
     if dialect == Dialect::Mongo {
         return complete_mongo(src, cursor, catalog);
@@ -178,6 +185,29 @@ pub fn complete(src: &str, cursor: usize, catalog: Option<&Catalog>, dialect: Di
                 (d.is_punct(stmt, ".") && s.is_name()).then(|| unquote(s.text(stmt)))
             });
             let _ = dot;
+            let db_named = |name: &str| others.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, c)| *c);
+            // another database: db.schema.<table>, or db.<schema>
+            if let Some(other) = q2.as_deref().and_then(db_named) {
+                if let Some(s) = other.schema(&q) {
+                    for t in &s.tables {
+                        b.add(&t.name, quote(&t.name), format!("{} · {} cols", s.name, t.columns.len()), table_kind(t), 40);
+                    }
+                }
+                return finish(b, stmt_start + word_start..stmt_start + word_end, prefix);
+            }
+            if let Some(other) = db_named(&q).filter(|_| cat.schema(&q).is_none() && !refs.iter().any(|r| r.alias.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(&q)))) {
+                for s in &other.schemas {
+                    b.add(&s.name, quote(&s.name), format!("schema · {} objects", s.tables.len() + s.objects.len()), ItemKind::Schema, 40);
+                }
+                return finish(b, stmt_start + word_start..stmt_start + word_end, prefix);
+            }
+            // an alias of a table in another database: its columns
+            if let Some((r, other)) = refs.iter().find(|r| r.matches_qualifier(&q)).and_then(|r| Some((r, db_named(r.database.as_deref()?)?))) {
+                if let Some(t) = other.find_table(r.schema.as_deref(), &r.name) {
+                    add_columns(&mut b, t, None, 50, &quote);
+                }
+                return finish(b, stmt_start + word_start..stmt_start + word_end, prefix);
+            }
             if let Some(r) = refs.iter().find(|r| r.matches_qualifier(&q)) {
                 if let Some(t) = cat.find_table(r.schema.as_deref(), &r.name) {
                     add_columns(&mut b, t, None, 50, &quote);
@@ -583,6 +613,23 @@ fn complete_redis(src: &str, cursor: usize, catalog: Option<&Catalog>) -> Comple
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn other_databases_complete_by_full_name() {
+        use databug_core::{ColumnInfo, SchemaInfo, TableInfo};
+        let mut customers = TableInfo::new("customers", ObjectKind::Table);
+        customers.columns.push(ColumnInfo { name: "email".into(), data_type: "nvarchar".into(), nullable: true, primary_key: false, default: None });
+        let here = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![TableInfo::new("orders", ObjectKind::Table)], objects: vec![] }] };
+        let crm = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![customers], objects: vec![] }, SchemaInfo { name: "audit".into(), tables: vec![], objects: vec![] }] };
+        let others = [("crm".to_string(), &crm)];
+        let labels = |sql: &str| complete_in(sql, sql.len(), Some(&here), &others, Dialect::MsSql).items.into_iter().map(|i| i.label).collect::<Vec<_>>();
+        assert_eq!(labels("SELECT * FROM crm."), vec!["dbo", "audit"]);
+        assert_eq!(labels("SELECT * FROM crm.dbo."), vec!["customers"]);
+        let sql = "SELECT * FROM crm.dbo.customers c WHERE c.";
+        assert_eq!(labels(sql), vec!["email"]);
+        // this database's own schema still completes as before
+        assert_eq!(labels("SELECT * FROM dbo."), vec!["orders"]);
+    }
     use databug_core::{ColumnInfo, SchemaInfo};
 
     fn col(n: &str, pk: bool) -> ColumnInfo {

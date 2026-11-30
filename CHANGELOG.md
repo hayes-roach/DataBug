@@ -6,6 +6,15 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- *New console* in the explorer's right-click menu on a schema, an object folder, a table, a view or a routine: a console on that connection, in that schema
+- Fully qualified names across databases: `otherdb.dbo.customers` (and `server.db.schema.table`) is no longer marked as an unknown table, and completion offers the other database's schemas after `otherdb.`, its tables after `otherdb.dbo.`, and its columns through an alias, for the databases shown in the explorer
+
+### Changed
+
+- The top bar's editor and results toggles swapped icons: the console (`>_`) is the editor, the page is the results
+
 ## [0.21.0] - 2026-11-25
 
 ### Changed

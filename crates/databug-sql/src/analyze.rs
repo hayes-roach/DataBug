@@ -8,6 +8,9 @@ use databug_core::{Catalog, Dialect, ObjectKind};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TableRef {
+    /// The database of a `db.schema.table` (or `server.db.schema.table`)
+    /// name: another database than the console's, as far as DataBug knows.
+    pub database: Option<String>,
     pub schema: Option<String>,
     pub name: String,
     pub alias: Option<String>,
@@ -87,6 +90,7 @@ pub fn table_refs(src: &str, dialect: Dialect) -> Vec<TableRef> {
         }
         while let Some(name) = toks.get(i).filter(|t| t.is_name()) {
             refs.push(TableRef {
+                database: None,
                 schema: None,
                 name: unquote(name.text(src)),
                 alias: None,
@@ -175,8 +179,9 @@ pub fn table_refs(src: &str, dialect: Dialect) -> Vec<TableRef> {
                 if let Some(last) = parts.last() {
                     let name = unquote(last.text(src));
                     let schema = if parts.len() >= 2 { Some(unquote(parts[parts.len() - 2].text(src))) } else { None };
+                    let database = if parts.len() >= 3 { Some(unquote(parts[parts.len() - 3].text(src))) } else { None };
                     let is_cte = schema.is_none() && refs.iter().any(|r: &TableRef| r.is_cte && r.name.eq_ignore_ascii_case(&name));
-                    refs.push(TableRef { schema, name, alias, span: last.start..last.end, is_cte });
+                    refs.push(TableRef { database, schema, name, alias, span: last.start..last.end, is_cte });
                 }
             } else {
                 break;
@@ -439,7 +444,8 @@ pub fn inspect(src: &str, catalog: Option<&Catalog>, dialect: Dialect) -> Vec<Di
         let refs = table_refs(stmt, dialect);
         let creating = classify(stmt, dialect) == StatementKind::Ddl;
         for r in &refs {
-            if r.is_cte || creating {
+            // another database (db.schema.table): its schema isn't loaded here
+            if r.is_cte || creating || r.database.is_some() {
                 continue;
             }
             if r.schema.as_deref().map(|s| cat.schema(s).is_none()).unwrap_or(false) {
@@ -475,7 +481,7 @@ pub fn inspect(src: &str, catalog: Option<&Catalog>, dialect: Dialect) -> Vec<Di
             if r.span.start == w[0].start || r.span.start == w[2].start {
                 continue; // schema.table itself
             }
-            if let Some(t) = cat.find_table(r.schema.as_deref(), &r.name) {
+            if let Some(t) = cat.find_table(r.schema.as_deref(), &r.name).filter(|_| r.database.is_none()) {
                 if t.kind != databug_core::ObjectKind::Collection && t.column(&col).is_none() {
                     out.push(Diagnostic {
                         range: base + w[2].start..base + w[2].end,
@@ -603,6 +609,26 @@ fn unknown_routines(stmt: &str, base: usize, toks: &[Token], refs: &[TableRef], 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn other_databases_are_not_checked_here() {
+        use databug_core::{SchemaInfo, TableInfo};
+        let cat = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![
+            SchemaInfo { name: "dbo".into(), tables: vec![TableInfo::new("orders", ObjectKind::Table)], objects: vec![] },
+            SchemaInfo { name: "sales".into(), tables: vec![TableInfo::new("monthly_revenue", ObjectKind::View)], objects: vec![] },
+        ] };
+        let errs = |sql: &str| inspect(sql, Some(&cat), Dialect::MsSql).into_iter().filter(|d| d.severity == Severity::Error).count();
+        // another schema of this database, by name: checked, and found
+        assert_eq!(errs("SELECT * FROM sales.monthly_revenue"), 0);
+        // another database (or linked server): its schema isn't loaded here, so no marks
+        for sql in ["SELECT * FROM otherdb.dbo.customers", "SELECT c.name FROM otherdb.dbo.customers c", "SELECT * FROM [otherdb].[dbo].[customers]", "SELECT * FROM srv.otherdb.dbo.customers"] {
+            assert_eq!(errs(sql), 0, "{sql}");
+        }
+        // this database still is
+        assert_eq!(errs("SELECT * FROM dbo.nope"), 1);
+        let r = table_refs("SELECT * FROM otherdb.dbo.customers c", Dialect::MsSql);
+        assert_eq!((r[0].database.as_deref(), r[0].schema.as_deref(), r[0].name.as_str(), r[0].alias.as_deref()), (Some("otherdb"), Some("dbo"), "customers", Some("c")));
+    }
 
     #[test]
     fn unknown_aliases() {

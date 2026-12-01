@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-01
+
 ### Added
 
 - *Drop…* in the explorer's right-click menu: on a table, view, routine, trigger or sequence; on a folder (*Drop all 4 tables…*); and on a schema (*Drop database…* on MySQL). It asks first, showing what will go, foreign keys pointing at it and the SQL, with a CASCADE option on PostgreSQL. Dropping several objects, a schema, or anything on a production connection needs the name typed back. The drop runs in a query console of its own, and the explorer reloads afterwards. It replaces *Generate DROP*, whose script is now *Open as script* in the confirmation

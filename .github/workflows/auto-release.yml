@@ -41,7 +41,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -81,8 +81,10 @@ jobs:
           fi
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
-      - uses: dtolnay/rust-toolchain@stable
+      # rustup comes with every runner, so no third-party action installs Rust
+      - name: Rust (stable)
         if: steps.plan.outputs.version != ''
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
 
       - name: Bump version, changelog, commit and tag
         if: steps.plan.outputs.version != ''

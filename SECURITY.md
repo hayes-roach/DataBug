@@ -33,6 +33,16 @@ Security fixes go into the latest release. Before 1.0, older versions aren't pat
 | Latest 0.x release | ✔ |
 | Older releases | ✘ |
 
+## Verifying a download
+
+Every release after v0.22.0 carries a signed build provenance attestation: a record, signed by GitHub, that the file was built by this repository's release workflow from that release's tag. With the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify DataBug-macos-universal.dmg --repo hayes-roach/DataBug
+```
+
+A file that fails this check didn't come from DataBug's releases. `SHA256SUMS.txt` on each release lists the files' checksums as well.
+
 ## Scope
 
 In scope, for example:

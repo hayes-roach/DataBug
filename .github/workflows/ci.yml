@@ -13,6 +13,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# read-only token; no job here needs to write
+permissions:
+  contents: read
+
 jobs:
   # clippy with warnings as errors (default build and every optional driver),
   # and known vulnerabilities in dependencies. Formatting isn't checked: the
@@ -20,22 +24,20 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Pinned so a new Rust release (with new clippy lints) can't fail CI on
       # its own. To move to a newer Rust, change this version and fix any new
       # warnings in the same pull request.
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.100"
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
+      - name: Rust 1.100 with clippy
+        run: rustup toolchain install 1.100 --profile minimal --component clippy --no-self-update && rustup default 1.100
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Headers for the optional drivers (Kerberos, ODBC)
         run: sudo apt-get update && sudo apt-get install -y libkrb5-dev unixodbc-dev
       - name: clippy (default build)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (all drivers)
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-audit
       - name: cargo audit
@@ -58,9 +60,11 @@ jobs:
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping -ppw" --health-interval 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # rustup comes with every runner, so no third-party action installs Rust
+      - name: Rust (stable)
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Kerberos headers
         run: sudo apt-get update && sudo apt-get install -y libkrb5-dev
       - name: Seed databases
@@ -83,14 +87,15 @@ jobs:
   msrv:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Read rust-version
         id: msrv
         run: echo "version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ steps.msrv.outputs.version }}
-      - uses: Swatinem/rust-cache@v2
+      - name: Rust ${{ steps.msrv.outputs.version }}
+        env:
+          MSRV: ${{ steps.msrv.outputs.version }}
+        run: rustup toolchain install "$MSRV" --profile minimal --no-self-update && rustup default "$MSRV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo check --workspace --all-targets --locked
 
   desktop:
@@ -100,9 +105,11 @@ jobs:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # rustup comes with every runner, so no third-party action installs Rust
+      - name: Rust (stable)
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace --locked
       - name: macOS app
         if: startsWith(matrix.os, 'macos')
@@ -124,7 +131,7 @@ jobs:
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc packaging/windows/databug.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: DataBug-${{ startsWith(matrix.os, 'macos') && 'macos-universal' || 'windows-x86_64' }}
           path: |

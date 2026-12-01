@@ -63,11 +63,11 @@ impl RenameDialog {
                     }
                     _ => {
                         if self.from_tab.is_some() {
-                            ui.checkbox(&mut self.update_console, "Update references in this console");
+                            ui.checkbox(&mut self.update_console, "Update references in this query console");
                         }
                         ui.checkbox(&mut self.rename_in_db, "Rename in the database");
                         ui.add_enabled(self.rename_in_db, egui::Checkbox::new(&mut self.update_dependents, "Update views, procedures and functions that use it"));
-                        ui.label(RichText::new("The database changes open in a new console for you to review and run.").size(12.0).color(p.faint));
+                        ui.label(RichText::new("The database changes open in a new query console for you to review and run.").size(12.0).color(p.faint));
                     }
                 }
                 ui.add_space(6.0);

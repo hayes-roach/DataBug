@@ -8,6 +8,7 @@ pub mod analyze;
 pub mod complete;
 pub mod ddl;
 pub mod diff;
+pub mod drop;
 pub mod format;
 pub mod lexer;
 pub mod mongo;

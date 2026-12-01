@@ -214,6 +214,13 @@ impl ResultView {
         out
     }
 
+    /// Nothing selected: no cell, no rows.
+    pub fn clear_selection(&mut self) {
+        self.selected = None;
+        self.selected_rows.clear();
+        self.anchor = None;
+    }
+
     /// Rows the row actions apply to: the selected rows, or the row of the
     /// selected cell.
     fn target_rows(&self) -> BTreeSet<u32> {
@@ -462,6 +469,9 @@ impl ResultView {
             });
         });
         ui.add_space(2.0);
+        // the toolbar counts as part of the grid: its Delete and Duplicate
+        // act on the selected rows
+        let toolbar_rect = ui.min_rect();
 
         // ---- keyboard navigation ----
         let no_text_focus = ui.ctx().memory(|m| m.focused().is_none());
@@ -532,7 +542,7 @@ impl ResultView {
 
         let sel = self.selected;
         let editable = self.edit_target.is_some();
-        egui::ScrollArea::horizontal().drag_to_scroll(false).id_salt(("grid-h", self.table_id)).auto_shrink([false, false]).show(ui, |ui| {
+        let table_out = egui::ScrollArea::horizontal().drag_to_scroll(false).id_salt(("grid-h", self.table_id)).auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
             // resize handles: invisible until hovered, so they don't read as gaps
             ui.visuals_mut().widgets.noninteractive.bg_stroke = Stroke::NONE;
@@ -761,6 +771,15 @@ impl ResultView {
                 });
             });
         });
+
+        // a click anywhere outside the table and its toolbar (another panel,
+        // the editor, empty space) clears the selected cell and rows
+        let table_rect = egui::Rect::from_min_size(table_out.inner_rect.min, table_out.content_size.min(table_out.inner_rect.size()));
+        let menu_open = ui.ctx().is_context_menu_open() || ui.ctx().memory(|m| m.any_popup_open());
+        let pressed_outside = ui.input(|i| (i.pointer.primary_pressed() || i.pointer.secondary_pressed()) && i.pointer.interact_pos().is_some_and(|pos| !table_rect.contains(pos) && !toolbar_rect.contains(pos)));
+        if pressed_outside && !menu_open && self.editing.is_none() {
+            self.clear_selection();
+        }
 
         if let Some(ci) = header_click {
             self.sort = match self.sort {

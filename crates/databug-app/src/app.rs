@@ -7,6 +7,7 @@ use crate::dialogs::{ConnDialog, DialogOutcome};
 use crate::er::{ErAction, ErView};
 use crate::explorer::{Action, CatalogView, DbList, ExplorerCtx, ExplorerState};
 use crate::icons::Logos;
+use crate::drop_dialog::{DropDialog, DropOutcome, DropTarget};
 use crate::rename_dialog::{RenameDialog, RenameOutcome};
 use crate::table_editor::{EditorOutcome, TableEditor};
 use crate::editor::Editor;
@@ -232,6 +233,8 @@ pub struct DataBugApp {
     table_editor: Option<TableEditor>,
     csv: Option<CsvImport>,
     rename: Option<RenameDialog>,
+    /// The explorer's Drop… confirmation.
+    drop: Option<DropDialog>,
     pending_sources: HashMap<u64, SourcePurpose>,
     dialog: Option<ConnDialog>,
     editing_conn: Option<String>,
@@ -502,10 +505,10 @@ enum ConsoleRow {
 /// connection's open tabs (state, last run time) and saved consoles.
 fn consoles_panel(ui: &mut egui::Ui, p: &Palette, logos: &crate::icons::Logos, groups: &[ConsoleGroup]) -> Option<ConsolePick> {
     let mut pick = None;
-    ui.label(RichText::new("Consoles").font(bold(13.0)));
+    ui.label(RichText::new("Query consoles").font(bold(13.0)));
     ui.add_space(4.0);
     if groups.is_empty() {
-        ui.label(RichText::new("Open a console from a connection's menu or with Ctrl/⌘ + T. Consoles you keep show up here.").size(11.5).color(p.faint));
+        ui.label(RichText::new("Open a query console from a connection's menu or with Ctrl/⌘ + T. Query consoles you keep show up here.").size(11.5).color(p.faint));
         return None;
     }
     let collapsed: HashSet<String> = ui.data(|d| d.get_temp(egui::Id::new("consoles-collapsed"))).unwrap_or_default();
@@ -642,6 +645,7 @@ impl DataBugApp {
             table_editor: None,
             csv: None,
             rename: None,
+            drop: None,
             pending_sources: HashMap::new(),
             dialog: None,
             editing_conn: None,
@@ -880,7 +884,7 @@ impl DataBugApp {
     fn open_console(&mut self, conn_id: &str, text: Option<String>, ctx: &egui::Context) -> usize {
         let Some(cfg) = self.conn(conn_id).cloned() else { return self.active };
         let id = self.id();
-        // console, console_2, …: the first name no open or saved console of
+        // query console, query console 2, …: the first name no open or saved console of
         // this connection uses (the tab's brackets say which database it is)
         let base = ConnectionConfig::base_id(conn_id);
         let taken: HashSet<String> = self
@@ -890,7 +894,7 @@ impl DataBugApp {
             .map(|t| t.title.clone())
             .chain(self.editors.iter().filter(|e| ConnectionConfig::base_id(&e.conn_id) == base).map(|e| e.title.clone()))
             .collect();
-        let title = (1..).map(|n| if n == 1 { "console".to_string() } else { format!("console_{n}") }).find(|t| !taken.contains(t)).unwrap_or_default();
+        let title = (1..).map(|n| if n == 1 { "query console".to_string() } else { format!("query console {n}") }).find(|t| !taken.contains(t)).unwrap_or_default();
         let text = text.unwrap_or_else(|| if cfg.kind == DbKind::MongoDb { "db.".into() } else { String::new() });
         let mut editor = Editor::new(egui::Id::new(("editor", id)), text, cfg.kind.dialect());
         editor.set_text(editor.text.clone());
@@ -937,7 +941,7 @@ impl DataBugApp {
                 self.editors_dirty.get_or_insert_with(Instant::now);
             }
             if self.tabs[idx].in_tx {
-                self.toast("The open transaction was rolled back when the console closed");
+                self.toast("The open transaction was rolled back when the query console closed");
             }
             self.tabs.remove(idx);
             if self.active >= self.tabs.len() {
@@ -1035,7 +1039,7 @@ impl DataBugApp {
         }
         let Some(e) = self.editors.iter().find(|e| e.id == id).cloned() else { return };
         if self.conn(&e.conn_id).is_none() {
-            self.toast("That console's connection no longer exists");
+            self.toast("That query console's connection no longer exists");
             return;
         }
         let ti = self.open_console(&e.conn_id, Some(e.text.clone()), ctx);
@@ -1049,7 +1053,7 @@ impl DataBugApp {
 
     fn reopen_last_closed(&mut self, ctx: &egui::Context) {
         let Some(e) = self.closed_stack.pop() else {
-            self.toast("No closed consoles to reopen");
+            self.toast("No closed query consoles to reopen");
             return;
         };
         let id = e.id;
@@ -1176,7 +1180,7 @@ impl DataBugApp {
     fn request_run(&mut self, script: bool, explain: Option<bool>, ctx: &egui::Context) {
         let Some(tab) = self.tabs.get(self.active) else { return };
         if tab.running.is_some() {
-            self.toast("A query is already running in this console");
+            self.toast("A query is already running in this query console");
             return;
         }
         let mut stmts = Self::targets(tab, script);
@@ -1650,7 +1654,7 @@ impl DataBugApp {
                         }
                         self.toast(format!("Refreshing {name}…"));
                     }
-                    None => self.toast("Open a console or select a connection to refresh"),
+                    None => self.toast("Open a query console or select a connection to refresh"),
                 }
             }
             Action::Retry(id) => {
@@ -1898,16 +1902,29 @@ impl DataBugApp {
                 self.request_sources(&id, &schema, vec![r], SourcePurpose::Edit { conn_id: id.clone() }, ctx);
                 self.toast(format!("Loading the definition of {name}…"));
             }
-            Action::DropObject(id, schema, r) => {
+            Action::Drop(id, schema, refs) => {
                 let Some(cfg) = self.conn(&id).cloned() else { return };
+                if cfg.read_only {
+                    self.toast(format!("{} is read-only", cfg.name));
+                    return;
+                }
                 let d = cfg.kind.dialect();
-                let stmt = if r.kind.is_relation() {
-                    databug_sql::ddl::drop_relation(d, &schema, &r.name, r.kind)
-                } else {
-                    databug_sql::diff::drop_object(d, &schema, &databug_core::DbObject { name: r.name.clone(), kind: r.kind, detail: r.detail.clone(), ident: r.ident.clone(), table: r.table.clone() })
-                };
-                let text = format!("-- Review before running: this permanently removes {} {}\n{}", r.kind.label(), r.name, databug_sql::ddl::script(d, &[stmt]));
-                self.open_script(&id, &format!("Drop {}", r.name), text, ctx);
+                let tables: Vec<databug_core::TableInfo> = self.catalog(&id).and_then(|c| c.schema(&schema)).map(|s| s.tables.clone()).unwrap_or_default();
+                // tables in an order foreign keys between them allow
+                let table_names: Vec<String> = refs.iter().filter(|r| r.kind == ObjectKind::Table).map(|r| r.name.clone()).collect();
+                let ordered = databug_sql::drop::order_for_drop(&table_names, &schema, &tables);
+                let mut objs: Vec<databug_core::DbObject> = refs.iter().map(|r| databug_core::DbObject { name: r.name.clone(), kind: r.kind, detail: r.detail.clone(), ident: r.ident.clone(), table: r.table.clone() }).collect();
+                objs.sort_by_key(|o| if o.kind == ObjectKind::Table { ordered.iter().position(|n| *n == o.name).unwrap_or(0) } else { 0 });
+                let references = databug_sql::drop::outside_references(&table_names, &schema, &tables);
+                self.drop = Some(DropDialog::new(id, cfg.name.clone(), cfg.production, d, schema, DropTarget::Objects(objs), references));
+            }
+            Action::DropSchema(id, schema) => {
+                let Some(cfg) = self.conn(&id).cloned() else { return };
+                if cfg.read_only {
+                    self.toast(format!("{} is read-only", cfg.name));
+                    return;
+                }
+                self.drop = Some(DropDialog::new(id, cfg.name.clone(), cfg.production, cfg.kind.dialect(), schema, DropTarget::Schema, Vec::new()));
             }
             Action::ErDiagram(id, schema) => {
                 let Some(s) = self.catalog(&id).and_then(|c| c.schema(&schema)).cloned() else {
@@ -2042,6 +2059,25 @@ impl DataBugApp {
         let tab_id = tab.id;
         self.active = ti;
         self.check_and_dispatch(tab_id, stmts, None, None, ctx);
+    }
+
+    /// Run a confirmed Drop… in a query console of its own, so the statements
+    /// and their result stay on record in its output. The dialog was the
+    /// confirmation; the run doesn't ask again.
+    fn run_drop(&mut self, dd: DropDialog, ctx: &egui::Context) {
+        let what = dd.what();
+        let script = format!("-- Drop {what}\n{}", dd.script());
+        let ti = self.open_console(&dd.conn_id, Some(script.clone()), ctx);
+        let tab = &mut self.tabs[ti];
+        tab.title = format!("Drop {what}");
+        tab.editor.select(0..0);
+        let stmts: Vec<(String, Range<usize>)> = split_statements(&script, dd.dialect).into_iter().map(|r| (script[r.clone()].to_string(), r)).filter(|(s, _)| !s.trim_start().starts_with("--") || s.lines().any(|l| !l.trim_start().starts_with("--") && !l.trim().is_empty())).collect();
+        if stmts.is_empty() {
+            return;
+        }
+        tab.after_job = Some((true, Some(format!("Dropped {what}"))));
+        self.active = ti;
+        self.dispatch(ti, stmts, None, None, ctx);
     }
 
     fn open_script(&mut self, conn_id: &str, title: &str, script: String, ctx: &egui::Context) {
@@ -2817,7 +2853,7 @@ impl DataBugApp {
                     tab.editor.set_text(text);
                     tab.editor.select(cursor..cursor);
                 }
-                self.toast(format!("Renamed {n} reference{} in the console", if n == 1 { "" } else { "s" }));
+                self.toast(format!("Renamed {n} reference{} in the query console", if n == 1 { "" } else { "s" }));
             }
         }
         if !r.rename_in_db || matches!(r.target, RenameTarget::Alias { .. }) {
@@ -2862,7 +2898,7 @@ impl DataBugApp {
     // ---------- UI ----------
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        if self.dialog.is_some() || self.confirm.is_some() || self.table_editor.is_some() || self.csv.is_some() || self.rename.is_some() {
+        if self.dialog.is_some() || self.confirm.is_some() || self.table_editor.is_some() || self.csv.is_some() || self.rename.is_some() || self.drop.is_some() {
             return;
         }
         // Ctrl/⌘ + Shift + T reopens the last closed console (before Ctrl/⌘ + T sees it)
@@ -3019,11 +3055,11 @@ impl DataBugApp {
         ui.horizontal(|ui| {
             ui.set_height(tb::H);
             ui.spacing_mut().item_spacing.x = 2.0;
-            let run_tip = "Run the selected code, or the whole console when nothing is selected  (Ctrl/⌘ + Shift + Enter)\nCtrl/⌘ + Enter runs only the statement at the cursor";
+            let run_tip = "Run the selected code, or the whole query console when nothing is selected  (Ctrl/⌘ + Shift + Enter)\nCtrl/⌘ + Enter runs only the statement at the cursor";
             if tb::button(ui, p, Kind::Ghost, Some(Icon::Play), "", false, !running).on_hover_text(run_tip).clicked() {
                 actions.push(2);
             }
-            if tb::button(ui, p, Kind::Ghost, Some(Icon::Clock), "", false, true).on_hover_text("History of this console's statements").clicked() {
+            if tb::button(ui, p, Kind::Ghost, Some(Icon::Clock), "", false, true).on_hover_text("History of this query console's statements").clicked() {
                 actions.push(11);
             }
             let ex = tb::button(ui, p, Kind::Ghost, Some(Icon::Plan), "", false, !running).on_hover_text("Explain plan");
@@ -3062,7 +3098,7 @@ impl DataBugApp {
                 }
             }
             tb::divider(ui, p);
-            if tb::button(ui, p, Kind::Ghost, Some(Icon::Format), "", false, true).on_hover_text("Reformat the console  (Ctrl + Alt + L)").clicked() {
+            if tb::button(ui, p, Kind::Ghost, Some(Icon::Format), "", false, true).on_hover_text("Reformat the query console  (Ctrl + Alt + L)").clicked() {
                 actions.push(10);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -3076,7 +3112,7 @@ impl DataBugApp {
                         _ if !sc.current.is_empty() => sc.current.clone(),
                         _ => "Schema".to_string(),
                     };
-                    let hover = if live { "The console's schema: unqualified names resolve in it" } else if connecting { "Connecting…" } else { "Disconnected: click to connect" };
+                    let hover = if live { "The query console's schema: unqualified names resolve in it" } else if connecting { "Connecting…" } else { "Disconnected: click to connect" };
                     let btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Schema), &label, true, !connecting).on_hover_text(hover);
                     let menu = btn.id.with("menu");
                     if !live {
@@ -3213,8 +3249,8 @@ impl DataBugApp {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (icon, on, tip) in [
                     (Icon::Schema, &mut views.explorer, "Database explorer"),
-                    (Icon::Terminal, &mut views.editor, "Console editor"),
-                    (Icon::List, &mut views.consoles, "Consoles"),
+                    (Icon::Terminal, &mut views.editor, "Query console editor"),
+                    (Icon::List, &mut views.consoles, "Query consoles"),
                     (Icon::Page, &mut views.results, "Results and output"),
                 ] {
                     let state = if *on { "shown: click to hide" } else { "hidden: click to show" };
@@ -3344,7 +3380,7 @@ impl DataBugApp {
         let mut new_tab = false;
         let n_tabs = self.tabs.len();
         let live_tabs: HashSet<u64> = self.tabs.iter().filter(|t| self.liveness(ConnectionConfig::base_id(&t.conn_id)).0).map(|t| t.id).collect();
-        // "console_2 [store / public]": the name, then where it runs
+        // "query console 2 [store / public]": the name, then where it runs
         let scopes: Vec<String> = self.tabs.iter().map(|t| self.tab_scope(t)).collect();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
@@ -3424,7 +3460,7 @@ impl DataBugApp {
                     }
                 });
             });
-            if ui.add(egui::Button::new(RichText::new("+").size(16.0).color(p.muted)).frame(false)).on_hover_text("New console  (Ctrl/⌘ + T)").clicked() {
+            if ui.add(egui::Button::new(RichText::new("+").size(16.0).color(p.muted)).frame(false)).on_hover_text("New query console  (Ctrl/⌘ + T)").clicked() {
                 new_tab = true;
             }
         });
@@ -3570,7 +3606,7 @@ impl DataBugApp {
             BottomTab::History => {
                 ui.horizontal(|ui| {
                     crate::theme::text_field(ui, p, egui::TextEdit::singleline(&mut self.history_filter).hint_text("Search history…"), 260.0, crate::theme::FIELD_H_COMPACT);
-                    ui.label(RichText::new("Double-click to insert into the console").size(11.5).color(p.faint));
+                    ui.label(RichText::new("Double-click to insert into the query console").size(11.5).color(p.faint));
                 });
                 let f = self.history_filter.to_lowercase();
                 let items: Vec<&HistoryEntry> = self.history.iter().rev().filter(|h| f.is_empty() || h.sql.to_lowercase().contains(&f) || h.connection.to_lowercase().contains(&f)).collect();
@@ -4010,6 +4046,21 @@ impl DataBugApp {
                 RenameOutcome::Apply => self.apply_rename(ctx),
             }
         }
+        if let Some(dd) = self.drop.as_mut() {
+            match dd.show(ctx, p) {
+                DropOutcome::Open => {}
+                DropOutcome::Cancel => self.drop = None,
+                DropOutcome::Script => {
+                    let dd = self.drop.take().unwrap();
+                    let text = format!("-- Review before running: this permanently drops {}\n{}", dd.what(), dd.script());
+                    self.open_script(&dd.conn_id, &format!("Drop {}", dd.what()), text, ctx);
+                }
+                DropOutcome::Drop => {
+                    let dd = self.drop.take().unwrap();
+                    self.run_drop(dd, ctx);
+                }
+            }
+        }
     }
 
     /// CSV imports can be thousands of statements: run them as one job in a
@@ -4397,11 +4448,32 @@ impl DataBugApp {
                             self.explorer.request_picker(&id);
                         }
                         "console-in" => {
-                            // "New console" from a schema's menu: the SQL Server
+                            // "New query console" from a schema's menu: the SQL Server
                             // connection's sales schema (or the first connection's main)
                             let target = self.connections.iter().find(|c| c.kind == DbKind::MsSql).map(|c| (c.id.clone(), "sales")).or_else(|| self.connections.first().map(|c| (c.id.clone(), "main")));
                             if let Some((id, schema)) = target {
                                 self.apply(Action::NewConsoleIn(id, schema.to_string()), ctx);
+                            }
+                        }
+                        "drop" | "drop-one" | "drop-run" => {
+                            // Drop… on the first connection's tables folder (drop-one:
+                            // its first table; drop-run: confirmed, so the drop runs)
+                            let target = self.connections.first().and_then(|c| {
+                                let cat = self.catalog(&c.id)?;
+                                let s = cat.schema(&cat.default_schema)?;
+                                let refs: Vec<SourceRef> = s.tables.iter().filter(|t| t.kind == ObjectKind::Table).map(|t| SourceRef::relation(&t.name, t.kind)).collect();
+                                Some((c.id.clone(), s.name.clone(), refs))
+                            });
+                            if let Some((id, schema, mut refs)) = target {
+                                if scene == "drop-one" {
+                                    refs.truncate(1);
+                                }
+                                self.apply(Action::Drop(id, schema, refs), ctx);
+                                if scene == "drop-run" {
+                                    if let Some(dd) = self.drop.take() {
+                                        self.run_drop(dd, ctx);
+                                    }
+                                }
                             }
                         }
                         "ssh-dialog" => {

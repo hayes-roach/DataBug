@@ -31,7 +31,10 @@ pub enum Action {
     EditTable(String, String, String),
     NewTable(String, String),
     EditObject(String, String, SourceRef),
-    DropObject(String, String, SourceRef),
+    /// Ask to drop these objects of one schema.
+    Drop(String, String, Vec<SourceRef>),
+    /// Ask to drop a whole schema (a MySQL database).
+    DropSchema(String, String),
     ErDiagram(String, String),
     Compare(String, String),
     ImportCsv(String, String, Option<String>),
@@ -481,7 +484,7 @@ pub fn show(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Logo
             if icon_button(ui, p, HeaderIcon::Search, false).on_hover_text("Find in database: tables, columns, routines, definitions and data  (Ctrl/⌘ + F outside the editor)").clicked() {
                 actions.push(Action::SearchDatabase);
             }
-            if icon_button(ui, p, HeaderIcon::Refresh, false).on_hover_text("Refresh the database selected here, or the open console's").clicked() {
+            if icon_button(ui, p, HeaderIcon::Refresh, false).on_hover_text("Refresh the database selected here, or the open query console's").clicked() {
                 actions.push(Action::RefreshCurrent);
             }
         });
@@ -596,7 +599,7 @@ pub fn show(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Logo
                     }
                     ui.separator();
                 }
-                for (label, a) in [("New console", Action::NewConsole(cfg.id.clone())), ("Refresh schema", Action::Retry(cfg.id.clone()))] {
+                for (label, a) in [("New query console", Action::NewConsole(cfg.id.clone())), ("Refresh schema", Action::Retry(cfg.id.clone()))] {
                     if ui.button(label).clicked() {
                         actions.push(a);
                         ui.close_menu();
@@ -744,7 +747,7 @@ pub fn show(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Logo
                 let base = cfg.id.clone();
                 let visible = cfg.visible_databases.clone().unwrap_or_default();
                 r.resp.context_menu(|ui| {
-                    if ui.button("New console").clicked() {
+                    if ui.button("New query console").clicked() {
                         actions.push(Action::NewConsole(vid.clone()));
                         ui.close_menu();
                     }
@@ -1200,7 +1203,7 @@ fn conn_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Log
             }
             let n = s.tables.len() + s.objects.len();
             let r = row(ui, p, st, logos, &sk, 1 + d0, true, Glyph::Schema, &s.name, &if n == 0 { "empty".to_string() } else { n.to_string() }, false, false);
-            schema_menu(r.resp, cfg, &s.name, actions);
+            schema_menu(r.resp, p, cfg, &s.name, actions);
             if !is_open(st, &sk, filtering) {
                 continue;
             }
@@ -1297,17 +1300,27 @@ fn schema_picker(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, cfg: &C
     });
 }
 
-/// "New console" at the top of a schema's (or its objects') right-click
+/// "New query console" at the top of a schema's (or its objects') right-click
 /// menu: a console on the connection with that schema current.
 fn new_console_item(ui: &mut egui::Ui, cfg: &ConnectionConfig, schema: &str, actions: &mut Vec<Action>) {
-    if ui.button("New console").on_hover_text(format!("Open a console on {} in {schema}", cfg.name)).clicked() {
+    if ui.button("New query console").on_hover_text(format!("Open a query console on {} in {schema}", cfg.name)).clicked() {
         actions.push(Action::NewConsoleIn(cfg.id.clone(), schema.to_string()));
         ui.close_menu();
     }
     ui.separator();
 }
 
-fn schema_menu(resp: egui::Response, cfg: &ConnectionConfig, schema: &str, actions: &mut Vec<Action>) {
+/// A red *Drop…* entry, greyed out on a read-only connection.
+fn drop_item(ui: &mut egui::Ui, p: &Palette, cfg: &ConnectionConfig, label: &str) -> bool {
+    let resp = ui.add_enabled(!cfg.read_only, egui::Button::new(RichText::new(label).color(if cfg.read_only { p.faint } else { p.danger }))).on_disabled_hover_text(format!("{} is read-only", cfg.name));
+    if resp.clicked() {
+        ui.close_menu();
+        return true;
+    }
+    false
+}
+
+fn schema_menu(resp: egui::Response, p: &Palette, cfg: &ConnectionConfig, schema: &str, actions: &mut Vec<Action>) {
     resp.context_menu(|ui| {
         new_console_item(ui, cfg, schema, actions);
         if cfg.kind != DbKind::MongoDb {
@@ -1327,6 +1340,13 @@ fn schema_menu(resp: egui::Response, cfg: &ConnectionConfig, schema: &str, actio
         if ui.button("Import CSV…").clicked() {
             actions.push(Action::ImportCsv(cfg.id.clone(), schema.to_string(), None));
             ui.close_menu();
+        }
+        let d = cfg.kind.dialect();
+        if databug_sql::drop::drop_schema(d, schema, false).is_some() {
+            ui.separator();
+            if drop_item(ui, p, cfg, &format!("Drop {}…", databug_sql::drop::schema_word(d))) {
+                actions.push(Action::DropSchema(cfg.id.clone(), schema.to_string()));
+            }
         }
     });
 }
@@ -1355,6 +1375,18 @@ fn schema_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &L
             if kind == ObjectKind::Table && cfg.kind != DbKind::MongoDb && ui.button("New table…").clicked() {
                 actions.push(Action::NewTable(cfg.id.clone(), s.name.clone()));
                 ui.close_menu();
+            }
+            if databug_sql::drop::droppable(cfg.kind.dialect(), kind) {
+                ui.separator();
+                // with a filter, only the objects it shows
+                let label = if filtering { format!("Drop {} matching {}…", items.len(), kind.group_label()) } else { format!("Drop all {} {}…", items.len(), kind.group_label()) };
+                if drop_item(ui, p, cfg, &label) {
+                    let refs = items
+                        .iter()
+                        .map(|&i| if kind.is_relation() { SourceRef::relation(&s.tables[i as usize].name, kind) } else { SourceRef::from_object(&s.objects[i as usize]) })
+                        .collect();
+                    actions.push(Action::Drop(cfg.id.clone(), s.name.clone(), refs));
+                }
             }
         });
         if !is_open(st, &gk, filtering) {
@@ -1397,7 +1429,7 @@ fn schema_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &L
                         let label = match (cfg.kind, obj.kind) {
                             (DbKind::MsSql, ObjectKind::Procedure | ObjectKind::ClrProcedure) => "Execute (EXEC)…",
                             (_, ObjectKind::Procedure | ObjectKind::ClrProcedure) => "Execute (CALL)…",
-                            _ => "Run in console…",
+                            _ => "Run in query console…",
                         };
                         if ui.button(RichText::new(label).color(p.success)).clicked() {
                             actions.push(Action::ExecRoutine(cfg.id.clone(), s.name.clone(), obj.clone()));
@@ -1412,9 +1444,11 @@ fn schema_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &L
                         actions.push(Action::Copy(name.clone()));
                         ui.close_menu();
                     }
-                    if ui.button("Generate DROP").clicked() {
-                        actions.push(Action::DropObject(cfg.id.clone(), s.name.clone(), sref.clone()));
-                        ui.close_menu();
+                    if databug_sql::drop::droppable(cfg.kind.dialect(), obj.kind) {
+                        ui.separator();
+                        if drop_item(ui, p, cfg, &format!("Drop {}…", obj.kind.label())) {
+                            actions.push(Action::Drop(cfg.id.clone(), s.name.clone(), vec![sref.clone()]));
+                        }
                     }
                 });
             }
@@ -1495,13 +1529,15 @@ fn table_node(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Lo
                 actions.push(Action::Copy(t.name.clone()));
                 ui.close_menu();
             }
-            if ui.button("Insert name into console").clicked() {
+            if ui.button("Insert name into query console").clicked() {
                 actions.push(Action::Insert(cfg.kind.dialect().quote_ident(&t.name)));
                 ui.close_menu();
             }
-            if sql && ui.button(RichText::new(format!("Generate DROP {}", t.kind.label().to_uppercase())).color(p.danger)).clicked() {
-                actions.push(Action::DropObject(cfg.id.clone(), schema.to_string(), SourceRef::relation(&t.name, t.kind)));
-                ui.close_menu();
+            if sql && databug_sql::drop::droppable(cfg.kind.dialect(), t.kind) {
+                ui.separator();
+                if drop_item(ui, p, cfg, &format!("Drop {}…", t.kind.label())) {
+                    actions.push(Action::Drop(cfg.id.clone(), schema.to_string(), vec![SourceRef::relation(&t.name, t.kind)]));
+                }
             }
         });
     if !st.open.contains(&key) {
@@ -1521,7 +1557,7 @@ fn table_node(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Lo
         let col = c.name.clone();
         tip(st, r.resp, format!("{} {}{}{}", c.name, c.data_type, if c.nullable { "" } else { " NOT NULL" }, c.default.as_ref().map(|d| format!(" DEFAULT {d}")).unwrap_or_default()))
             .context_menu(|ui| {
-                if ui.button("Insert into console").clicked() {
+                if ui.button("Insert into query console").clicked() {
                     actions.push(Action::Insert(cfg.kind.dialect().quote_ident(&col)));
                     ui.close_menu();
                 }

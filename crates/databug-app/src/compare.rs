@@ -201,7 +201,7 @@ impl CompareView {
                 if ui.add_enabled(n > 0, egui::Button::new(RichText::new("Run on target").color(Color32::WHITE)).fill(p.danger)).on_hover_text("Runs the migration on the target connection (you'll be asked to confirm drops)").clicked() {
                     action = CompareAction::RunScript(self.script());
                 }
-                if ui.add_enabled(n > 0, egui::Button::new("Open migration in console")).clicked() {
+                if ui.add_enabled(n > 0, egui::Button::new("Open migration in a query console")).clicked() {
                     action = CompareAction::OpenScript(self.script());
                 }
             });

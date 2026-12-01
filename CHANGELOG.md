@@ -6,6 +6,24 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- *Drop…* in the explorer's right-click menu: on a table, view, routine, trigger or sequence; on a folder (*Drop all 4 tables…*); and on a schema (*Drop database…* on MySQL). It asks first, showing what will go, foreign keys pointing at it and the SQL, with a CASCADE option on PostgreSQL. Dropping several objects, a schema, or anything on a production connection needs the name typed back. The drop runs in a query console of its own, and the explorer reloads afterwards. It replaces *Generate DROP*, whose script is now *Open as script* in the confirmation
+
+### Changed
+
+- Consoles are called query consoles everywhere: *New query console*, the *Query consoles* panel, and new tabs named `query console`, `query console 2`, … (saved `console` / `console_2` tabs are renamed when they load)
+- Clicking outside the results grid clears its selected cell and rows
+
+### Fixed
+
+- A SQLite view whose table no longer exists no longer stops the whole schema from loading; it's listed without columns
+
+### Security
+
+- Release downloads carry a signed build provenance attestation; `gh attestation verify <file> --repo hayes-roach/DataBug` checks that a file was built by DataBug's release workflow (see SECURITY.md)
+- The release build no longer runs third-party GitHub Actions or a shared build cache alongside the signing keys, and every workflow's actions are pinned to exact commits
+
 ## [0.22.0] - 2026-11-30
 
 ### Added

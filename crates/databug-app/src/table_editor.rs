@@ -233,7 +233,7 @@ impl TableEditor {
                         if ui.add_enabled(ok, egui::Button::new(RichText::new("Execute").color(Color32::WHITE)).fill(p.accent)).on_hover_text("Run the DDL now (you'll be asked to confirm on production)").clicked() {
                             outcome = EditorOutcome::Execute(script.clone());
                         }
-                        if ui.add_enabled(ok, egui::Button::new("Open in console")).on_hover_text("Review and run it yourself").clicked() {
+                        if ui.add_enabled(ok, egui::Button::new("Open in query console")).on_hover_text("Review and run it yourself").clicked() {
                             outcome = EditorOutcome::OpenInConsole(script.clone());
                         }
                         if ui.button("Cancel").clicked() {

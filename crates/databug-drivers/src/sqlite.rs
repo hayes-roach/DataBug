@@ -144,17 +144,22 @@ impl DbConnection for LiteConn {
                         extras.objects.push((db.clone(), DbObject { name, kind: ObjectKind::Trigger, detail: format!("on {tbl}"), ident: String::new(), table: Some(tbl) }));
                         continue;
                     }
-                    let mut st = c.prepare(&format!("PRAGMA {}.table_info({})", qi(db), qi(&name)))?;
-                    let mut r = st.query([])?;
+                    // (name, type, notnull, default, pk)
+                    let cols = c
+                        .prepare(&format!("PRAGMA {}.table_info({})", qi(db), qi(&name)))
+                        .and_then(|mut st| st.query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?.unwrap_or_default(), r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?, r.get::<_, i64>(5)?)))?.collect::<Result<Vec<_>, _>>());
+                    let cols = match cols {
+                        Ok(v) => v,
+                        // a view whose tables are gone ("no such table") can't
+                        // list its columns; show it without them rather than
+                        // failing the whole schema
+                        Err(_) if kind == "view" => Vec::new(),
+                        Err(e) => return Err(e.into()),
+                    };
                     let mut any = false;
                     let mut pk_cols: Vec<(i64, String)> = Vec::new();
-                    while let Some(row) = r.next()? {
+                    for (col, ty, notnull, dflt, pk) in cols {
                         any = true;
-                        let col: String = row.get(1)?;
-                        let ty: String = row.get::<_, Option<String>>(2)?.unwrap_or_default();
-                        let notnull: i64 = row.get(3)?;
-                        let dflt: Option<String> = row.get(4)?;
-                        let pk: i64 = row.get(5)?;
                         if pk > 0 {
                             pk_cols.push((pk, col.clone()));
                         }

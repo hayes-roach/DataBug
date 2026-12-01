@@ -32,7 +32,7 @@
 <table>
   <tr>
     <td width="33%"><img src="docs/screenshot-documents.png" alt="CouchDB documents with an attachment preview"></td>
-    <td width="33%"><img src="docs/screenshot-redis.png" alt="A Redis console completing hash fields"></td>
+    <td width="33%"><img src="docs/screenshot-redis.png" alt="A Redis query console completing hash fields"></td>
     <td width="33%"><img src="docs/screenshot-er.png" alt="An ER diagram"></td>
   </tr>
   <tr>
@@ -81,7 +81,7 @@ Or grab the `.dmg`, setup `.exe` or `.tar.gz` from the [latest release](https://
 | Analytical | DuckDB |
 | Distributed | CockroachDB · Spark SQL |
 
-Drivers, what's tested against live servers, and each console's language are in [docs/databases.md](docs/databases.md).
+Drivers, what's tested against live servers, and each query console's language are in [docs/databases.md](docs/databases.md).
 
 ## Build from source
 
@@ -95,7 +95,7 @@ Needs Rust 1.89+ and a C compiler. Tests, architecture and the screenshot harnes
 ## Documentation
 
 - [Features](docs/features.md): everything DataBug does, and keyboard shortcuts
-- [Databases](docs/databases.md): engines, drivers and console languages
+- [Databases](docs/databases.md): engines, drivers and query console languages
 - [Installing and updating](docs/install.md)
 - [Development](docs/development.md): building, architecture and tests
 

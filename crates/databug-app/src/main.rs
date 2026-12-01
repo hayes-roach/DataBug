@@ -13,6 +13,7 @@ mod rename_dialog;
 mod table_editor;
 mod dialogs;
 mod docview;
+mod drop_dialog;
 mod editor;
 mod grid;
 mod plan_view;

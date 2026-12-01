@@ -242,7 +242,13 @@ impl Store {
     }
 
     pub fn load_editors(&self) -> Vec<SavedEditor> {
-        self.read_json(self.data_dir.join("editors.json")).unwrap_or_default()
+        let mut v: Vec<SavedEditor> = self.read_json(self.data_dir.join("editors.json")).unwrap_or_default();
+        for e in &mut v {
+            if let Some(t) = renamed_console(&e.title) {
+                e.title = t;
+            }
+        }
+        v
     }
 
     pub fn save_editors(&self, editors: &[SavedEditor]) {
@@ -386,6 +392,16 @@ pub fn redact_secrets(sql: &str) -> String {
     out
 }
 
+/// Consoles were named "console", "console_2", …; they're query consoles now.
+/// A title someone chose themselves stays as it is.
+fn renamed_console(title: &str) -> Option<String> {
+    if title == "console" {
+        return Some("query console".into());
+    }
+    let n = title.strip_prefix("console_")?;
+    (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then(|| format!("query console {n}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,5 +434,13 @@ mod tests {
         assert!(err.contains("settings.json"), "{err}");
         assert!(store.take_error().is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_console_names_become_query_consoles() {
+        assert_eq!(super::renamed_console("console").as_deref(), Some("query console"));
+        assert_eq!(super::renamed_console("console_3").as_deref(), Some("query console 3"));
+        assert_eq!(super::renamed_console("Drop orders"), None);
+        assert_eq!(super::renamed_console("console_x"), None);
     }
 }

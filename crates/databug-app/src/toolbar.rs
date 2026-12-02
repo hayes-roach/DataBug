@@ -32,8 +32,8 @@ pub enum Icon {
     Plan,
     Format,
     Gear,
-    Moon,
-    Sun,
+    /// a paint brush: themes and colors
+    Brush,
     Check,
     Undo,
     /// a clock face: query history
@@ -104,9 +104,7 @@ pub fn button(ui: &mut Ui, p: &Palette, kind: Kind, icon: Option<Icon>, label: &
     let mut x = rect.left() + PAD;
     if let Some(icon) = icon {
         let r = if square { Rect::from_center_size(rect.center(), egui::vec2(ICON, ICON)) } else { Rect::from_center_size(egui::pos2(x + ICON / 2.0, cy), egui::vec2(ICON, ICON)) };
-        // cut-outs (the moon's crescent) use the color behind the button
-        let behind = if fill == Color32::TRANSPARENT { p.canvas } else { fill };
-        paint_icon(painter, r, icon, icon_color, behind);
+        paint_icon(painter, r, icon, icon_color);
         x += ICON + 6.0;
     }
     if !label.is_empty() {
@@ -134,7 +132,7 @@ pub fn toggle(ui: &mut Ui, p: &Palette, icon: Icon, on: bool) -> Response {
     };
     ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
     let fg = if on { p.text } else { p.faint };
-    paint_icon(ui.painter(), Rect::from_center_size(rect.center(), egui::vec2(ICON, ICON)), icon, fg, if fill == Color32::TRANSPARENT { p.canvas } else { fill });
+    paint_icon(ui.painter(), Rect::from_center_size(rect.center(), egui::vec2(ICON, ICON)), icon, fg);
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -176,7 +174,7 @@ pub fn divider(ui: &mut Ui, p: &Palette) {
     ui.add_space(4.0);
 }
 
-pub fn paint_icon(painter: &egui::Painter, r: Rect, icon: Icon, c: Color32, bg: Color32) {
+pub fn paint_icon(painter: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
     let o = r.center();
     let at = |x: f32, y: f32| o + egui::vec2(x, y);
     let st = Stroke::new(1.5_f32, c);
@@ -220,17 +218,16 @@ pub fn paint_icon(painter: &egui::Painter, r: Rect, icon: Icon, c: Color32, bg: 
             painter.add(egui::Shape::closed_line(pts, Stroke::new(1.3_f32, c)));
             painter.circle_stroke(o, 1.9, Stroke::new(1.3_f32, c));
         }
-        Icon::Moon => {
-            painter.circle_filled(o, 5.5, c);
-            painter.circle_filled(at(2.8, -2.4), 4.6, bg);
-        }
-        Icon::Sun => {
-            painter.circle_filled(o, 3.0, c);
-            for i in 0..8 {
-                let a = std::f32::consts::TAU * i as f32 / 8.0;
-                let d = egui::vec2(a.cos(), a.sin());
-                line(o + d * 4.8, o + d * 6.6);
-            }
+        Icon::Brush => {
+            // a brush lying diagonally: handle at the top right, metal band,
+            // then the bristles curving to a tip at the bottom left
+            let u = egui::vec2(-1.0, 1.0) / std::f32::consts::SQRT_2;
+            let v = egui::vec2(1.0, 1.0) / std::f32::consts::SQRT_2;
+            let pt = |t: f32, w: f32| o + u * t + v * w;
+            painter.line_segment([pt(-8.2, 0.0), pt(-2.6, 0.0)], Stroke::new(2.2_f32, c));
+            painter.circle_filled(pt(-8.2, 0.0), 1.1, c);
+            painter.add(egui::Shape::convex_polygon(vec![pt(-2.0, -1.9), pt(0.0, -1.9), pt(0.0, 1.9), pt(-2.0, 1.9)], c, Stroke::NONE));
+            painter.add(egui::Shape::convex_polygon(vec![pt(0.7, -2.1), pt(3.6, -2.3), pt(6.2, -1.4), pt(8.0, 0.4), pt(5.4, 1.7), pt(0.7, 2.1)], c, Stroke::NONE));
         }
         Icon::Check => {
             painter.add(egui::Shape::line(vec![at(-5.0, 0.0), at(-1.5, 3.5), at(5.0, -3.5)], Stroke::new(1.8_f32, c)));

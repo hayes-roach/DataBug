@@ -6,6 +6,15 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- The editor's text color can be changed per theme: *Editor text colors…* in the theme menu opens the color editor at its new Editor section (text and names, keywords, strings, numbers, comments, functions, quoted names, parameters, operators and punctuation)
+
+### Changed
+
+- The window has rounded corners like Chrome's: natively on Windows 11, drawn by DataBug on Linux (macOS windows already were); square while maximized
+- The theme button in the top bar is a paint brush instead of a sun or moon
+
 ## [0.23.0] - 2026-12-01
 
 ### Added

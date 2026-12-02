@@ -388,6 +388,34 @@ pub fn custom_window_frame() -> bool {
     cfg!(any(target_os = "linux", windows)) || std::env::var_os("DATABUG_CUSTOM_FRAME").is_some()
 }
 
+/// Whether DataBug rounds the window's corners itself: the window is
+/// transparent and the title and status bars have rounded outer corners.
+/// Windows 11 rounds them natively (`round_window_corners`) and macOS
+/// windows are rounded already.
+pub fn painted_corners() -> bool {
+    custom_window_frame() && !cfg!(windows)
+}
+
+/// Radius of the window's outer corners (like Chrome's).
+const WINDOW_RADIUS: u8 = 10;
+
+/// Windows 11: ask the system to round DataBug's frameless window, with
+/// the same corners and shadow as other windows. Older Windows ignores it.
+#[cfg(windows)]
+pub fn round_window_corners(cc: &eframe::CreationContext<'_>) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+    let Ok(handle) = cc.window_handle() else { return };
+    if let RawWindowHandle::Win32(w) = handle.as_raw() {
+        let pref = DWMWCP_ROUND;
+        // SAFETY: a valid window handle and a pointer to an i32 that lives
+        // for the call, as the attribute expects
+        unsafe {
+            DwmSetWindowAttribute(w.hwnd.get() as windows_sys::Win32::Foundation::HWND, DWMWA_WINDOW_CORNER_PREFERENCE as u32, (&pref as *const i32).cast(), std::mem::size_of::<i32>() as u32);
+        }
+    }
+}
+
 /// macOS: the top bar extends into the title bar, next to the window's own
 /// close, minimize and zoom buttons (see `main.rs`).
 pub fn mac_title_bar() -> bool {
@@ -616,6 +644,8 @@ const DEMO_SQL: &str = "-- Top customers by lifetime value\nSELECT c.name, c.cit
 impl DataBugApp {
     pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<std::path::PathBuf>) -> Self {
         theme::install_fonts(&cc.egui_ctx);
+        #[cfg(windows)]
+        round_window_corners(cc);
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().thread_name("databug-io").build().expect("tokio runtime");
         let store = Store::open();
         let settings = store.load_settings();
@@ -2721,7 +2751,16 @@ impl DataBugApp {
                 let base = *theme::preset(self.settings.theme);
                 egui::ScrollArea::vertical().drag_to_scroll(false).auto_shrink([false, false]).show(ui, |ui| {
                     egui::Grid::new("colors").num_columns(3).spacing([10.0, 6.0]).show(ui, |ui| {
-                        for (k, label, get) in theme::SLOTS {
+                        for (i, (k, label, get)) in theme::SLOTS.iter().enumerate() {
+                            // a heading where the editor's colors start, and where the interface's do
+                            let editor = k.starts_with("syn_");
+                            if i == 0 || editor != theme::SLOTS[i - 1].0.starts_with("syn_") {
+                                if i > 0 {
+                                    ui.end_row();
+                                }
+                                ui.label(RichText::new(if editor { "Editor" } else { "Interface" }).font(bold(12.5)));
+                                ui.end_row();
+                            }
                             let mut cur = *p;
                             let c = *get(&mut cur);
                             let mut rgb = [c.r(), c.g(), c.b()];
@@ -3279,8 +3318,7 @@ impl DataBugApp {
                     ui.add_space(6.0);
                     ui.spacing_mut().item_spacing.x = 4.0;
                 }
-                let dark = self.settings.theme.is_dark();
-                let theme_btn = tb::button(ui, p, Kind::Ghost, Some(if dark { Icon::Moon } else { Icon::Sun }), "", false, true).on_hover_text("Theme and colors");
+                let theme_btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Brush), "", false, true).on_hover_text("Theme and colors");
                 tb::dropdown(ui, &theme_btn, 180.0, |ui| {
                     ui.label(RichText::new("Theme").font(bold(13.0)));
                     for k in ThemeKind::ALL {
@@ -3291,6 +3329,13 @@ impl DataBugApp {
                         }
                     }
                     ui.separator();
+                    // the color editor lists the editor's colors first (text,
+                    // keywords, strings, …); a color picker can't open inside
+                    // this menu, which closes when another popup opens
+                    if ui.button("Editor text colors…").on_hover_text("Text, keywords, strings, comments and more in the query console editor").clicked() {
+                        self.theme_editor = true;
+                        tb::close(ui);
+                    }
                     if ui.button("Customize colors…").clicked() {
                         self.theme_editor = true;
                         tb::close(ui);
@@ -4743,6 +4788,15 @@ impl DataBugApp {
 }
 
 impl eframe::App for DataBugApp {
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        // painted corners: outside them the window is see-through
+        if painted_corners() {
+            [0.0; 4]
+        } else {
+            visuals.panel_fill.to_normalized_gamma_f32()
+        }
+    }
+
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         let line = ctx.options(|o| o.line_scroll_speed);
         let page = raw_input.screen_rect.map(|r| r.height()).unwrap_or(600.0);
@@ -4846,8 +4900,22 @@ impl DataBugApp {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
 
-        egui::TopBottomPanel::top("toolbar").exact_height(top_bar_height()).frame(egui::Frame::new().fill(p.canvas).inner_margin(Margin::symmetric(10, 2))).show(ctx, |ui| self.toolbar(ui, &p, ctx));
-        egui::TopBottomPanel::bottom("status").exact_height(24.0).frame(egui::Frame::new().fill(p.canvas).inner_margin(Margin::symmetric(14, 2))).show(ctx, |ui| self.status_bar(ui, &p));
+        // rounded outer corners on the title and status bars, the only panels
+        // that reach the window's corners (square when maximized)
+        let r = if painted_corners() && !ctx.input(|i| i.viewport().maximized.unwrap_or(false) || i.viewport().fullscreen.unwrap_or(false)) { WINDOW_RADIUS } else { 0 };
+        egui::TopBottomPanel::top("toolbar")
+            .exact_height(top_bar_height())
+            .frame(egui::Frame::new().fill(p.canvas).inner_margin(Margin::symmetric(10, 2)).corner_radius(CornerRadius { nw: r, ne: r, sw: 0, se: 0 }))
+            .show(ctx, |ui| self.toolbar(ui, &p, ctx));
+        egui::TopBottomPanel::bottom("status")
+            .exact_height(24.0)
+            .frame(egui::Frame::new().fill(p.canvas).inner_margin(Margin::symmetric(14, 2)).corner_radius(CornerRadius { nw: 0, ne: 0, sw: r, se: r }))
+            .show(ctx, |ui| self.status_bar(ui, &p));
+        if r > 0 {
+            // a thin outline around the whole window, as other windows have
+            let screen = ctx.screen_rect();
+            ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("window-outline"))).rect_stroke(screen, CornerRadius::same(r), Stroke::new(1.0_f32, p.border), egui::StrokeKind::Inside);
+        }
 
         // panels fill the window edge to edge, divided by 1 px border lines
         let island = egui::Frame::new().fill(p.island).inner_margin(Margin::same(8));

@@ -319,7 +319,18 @@ pub fn preset(kind: ThemeKind) -> &'static Palette {
 /// Every palette color a user can customize: (key, label, accessor).
 pub type ColorSlot = (&'static str, &'static str, fn(&mut Palette) -> &mut Color32);
 
+/// Every customizable color: the editor's first (keys starting `syn_`),
+/// then the rest of the interface.
 pub const SLOTS: &[ColorSlot] = &[
+    ("syn_ident", "Text and names", |p| &mut p.syn_ident),
+    ("syn_keyword", "Keywords", |p| &mut p.syn_keyword),
+    ("syn_string", "Strings", |p| &mut p.syn_string),
+    ("syn_number", "Numbers", |p| &mut p.syn_number),
+    ("syn_comment", "Comments", |p| &mut p.syn_comment),
+    ("syn_function", "Functions", |p| &mut p.syn_function),
+    ("syn_quoted", "Quoted names", |p| &mut p.syn_quoted),
+    ("syn_param", "Parameters", |p| &mut p.syn_param),
+    ("syn_operator", "Operators and punctuation", |p| &mut p.syn_operator),
     ("canvas", "Window background", |p| &mut p.canvas),
     ("island", "Panels", |p| &mut p.island),
     ("raised", "Buttons and inputs", |p| &mut p.raised),
@@ -336,15 +347,6 @@ pub const SLOTS: &[ColorSlot] = &[
     ("grid_alt", "Alternate grid rows", |p| &mut p.grid_alt),
     ("edited", "Edited cells", |p| &mut p.edited),
     ("tree_selected", "Selected explorer row", |p| &mut p.tree_selected),
-    ("syn_keyword", "Code: keywords", |p| &mut p.syn_keyword),
-    ("syn_ident", "Code: identifiers", |p| &mut p.syn_ident),
-    ("syn_string", "Code: strings", |p| &mut p.syn_string),
-    ("syn_number", "Code: numbers", |p| &mut p.syn_number),
-    ("syn_comment", "Code: comments", |p| &mut p.syn_comment),
-    ("syn_quoted", "Code: quoted names", |p| &mut p.syn_quoted),
-    ("syn_function", "Code: functions", |p| &mut p.syn_function),
-    ("syn_param", "Code: parameters", |p| &mut p.syn_param),
-    ("syn_operator", "Code: operators", |p| &mut p.syn_operator),
 ];
 
 /// A preset with the user's color overrides (key → RGB) applied.

@@ -1528,12 +1528,14 @@ dependencies = [
  "image",
  "keyring",
  "png 0.17.16",
+ "raw-window-handle",
  "regex",
  "rfd",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tokio",
+ "windows-sys 0.61.2",
  "winresource",
 ]
 

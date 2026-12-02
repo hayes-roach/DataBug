@@ -54,7 +54,10 @@ fn main() -> eframe::Result<()> {
             // window's own buttons, with no title text
             .with_fullsize_content_view(app::mac_title_bar())
             .with_titlebar_shown(!app::mac_title_bar())
-            .with_title_shown(!app::mac_title_bar()),
+            .with_title_shown(!app::mac_title_bar())
+            // Linux (and the custom frame elsewhere): the corners outside the
+            // rounded title and status bars show through
+            .with_transparent(app::painted_corners()),
         // repaint only when something changes: idle CPU stays at zero
         run_and_return: false,
         vsync: true,

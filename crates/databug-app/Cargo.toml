@@ -53,6 +53,11 @@ sha2 = "0.10"
 # working where OpenGL is deprecated or missing (macOS, Windows VMs and remote
 # desktops). Linux uses the lighter OpenGL renderer, which also runs on
 # software rendering in VMs.
+# Windows 11: ask the system to round the corners of DataBug's frameless window
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+raw-window-handle = "0.6"
+
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 eframe = { version = "=0.31.1", default-features = false, features = ["wgpu", "default_fonts", "accesskit"] }
 

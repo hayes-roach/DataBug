@@ -32,8 +32,8 @@ pub enum Icon {
     Plan,
     Format,
     Gear,
-    /// a paint brush: themes and colors
-    Brush,
+    /// a painter's palette: themes and colors
+    Palette,
     Check,
     Undo,
     /// a clock face: query history
@@ -218,16 +218,18 @@ pub fn paint_icon(painter: &egui::Painter, r: Rect, icon: Icon, c: Color32) {
             painter.add(egui::Shape::closed_line(pts, Stroke::new(1.3_f32, c)));
             painter.circle_stroke(o, 1.9, Stroke::new(1.3_f32, c));
         }
-        Icon::Brush => {
-            // a brush lying diagonally: handle at the top right, metal band,
-            // then the bristles curving to a tip at the bottom left
-            let u = egui::vec2(-1.0, 1.0) / std::f32::consts::SQRT_2;
-            let v = egui::vec2(1.0, 1.0) / std::f32::consts::SQRT_2;
-            let pt = |t: f32, w: f32| o + u * t + v * w;
-            painter.line_segment([pt(-8.2, 0.0), pt(-2.6, 0.0)], Stroke::new(2.2_f32, c));
-            painter.circle_filled(pt(-8.2, 0.0), 1.1, c);
-            painter.add(egui::Shape::convex_polygon(vec![pt(-2.0, -1.9), pt(0.0, -1.9), pt(0.0, 1.9), pt(-2.0, 1.9)], c, Stroke::NONE));
-            painter.add(egui::Shape::convex_polygon(vec![pt(0.7, -2.1), pt(3.6, -2.3), pt(6.2, -1.4), pt(8.0, 0.4), pt(5.4, 1.7), pt(0.7, 2.1)], c, Stroke::NONE));
+        Icon::Palette => {
+            // a painter's palette: a round board with a thumb notch at the
+            // bottom right, and four dots of paint
+            let deg = |d: f32| d.to_radians();
+            let mut pts: Vec<egui::Pos2> = (0..=30).map(|i| { let a = deg(75.0 + 300.0 * i as f32 / 30.0); at(a.cos() * 6.5, a.sin() * 6.5) }).collect();
+            let notch = at(4.38, 4.38);
+            pts.extend((1..10).map(|i| { let a = deg(-54.9 - 160.2 * i as f32 / 10.0); notch + egui::vec2(a.cos(), a.sin()) * 3.3 }));
+            painter.add(egui::Shape::closed_line(pts, st));
+            let paint = [(150.0, Color32::from_rgb(0xf8, 0x71, 0x71)), (210.0, Color32::from_rgb(0xfb, 0xbf, 0x24)), (270.0, Color32::from_rgb(0x34, 0xd3, 0x99)), (330.0, Color32::from_rgb(0x60, 0xa5, 0xfa))];
+            for (d, col) in paint {
+                painter.circle_filled(at(deg(d).cos() * 3.6, deg(d).sin() * 3.6), 1.35, col);
+            }
         }
         Icon::Check => {
             painter.add(egui::Shape::line(vec![at(-5.0, 0.0), at(-1.5, 3.5), at(5.0, -3.5)], Stroke::new(1.8_f32, c)));

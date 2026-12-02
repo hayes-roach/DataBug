@@ -3318,7 +3318,7 @@ impl DataBugApp {
                     ui.add_space(6.0);
                     ui.spacing_mut().item_spacing.x = 4.0;
                 }
-                let theme_btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Brush), "", false, true).on_hover_text("Theme and colors");
+                let theme_btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Palette), "", false, true).on_hover_text("Theme and colors");
                 tb::dropdown(ui, &theme_btn, 180.0, |ui| {
                     ui.label(RichText::new("Theme").font(bold(13.0)));
                     for k in ThemeKind::ALL {

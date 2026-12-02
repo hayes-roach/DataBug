@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-02
+
 ### Changed
 
 - The theme button in the top bar is a painter's palette with four dots of paint instead of a paint brush

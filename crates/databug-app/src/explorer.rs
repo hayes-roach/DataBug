@@ -35,6 +35,10 @@ pub enum Action {
     Drop(String, String, Vec<SourceRef>),
     /// Ask to drop a whole schema (a MySQL database).
     DropSchema(String, String),
+    /// SQL Server: the *New assembly* dialog for this connection.
+    NewAssembly(String),
+    /// SQL Server: an assembly's Properties (owner, permission set).
+    AssemblyProperties(String, DbObject),
     ErDiagram(String, String),
     Compare(String, String),
     ImportCsv(String, String, Option<String>),
@@ -1320,6 +1324,27 @@ fn drop_item(ui: &mut egui::Ui, p: &Palette, cfg: &ConnectionConfig, label: &str
     false
 }
 
+/// SQL Server's *New assembly…*, greyed out on a read-only connection.
+fn new_assembly_item(ui: &mut egui::Ui, cfg: &ConnectionConfig, actions: &mut Vec<Action>) {
+    if cfg.kind != DbKind::MsSql {
+        return;
+    }
+    if ui.add_enabled(!cfg.read_only, egui::Button::new("New assembly…")).on_disabled_hover_text(format!("{} is read-only", cfg.name)).clicked() {
+        actions.push(Action::NewAssembly(cfg.id.clone()));
+        ui.close_menu();
+    }
+}
+
+/// What removing objects of this kind is called in menus: assemblies are
+/// deleted, as in SQL Server's own tools; everything else is dropped.
+fn remove_word(kind: ObjectKind) -> &'static str {
+    if kind == ObjectKind::Assembly {
+        "Delete"
+    } else {
+        "Drop"
+    }
+}
+
 fn schema_menu(resp: egui::Response, p: &Palette, cfg: &ConnectionConfig, schema: &str, actions: &mut Vec<Action>) {
     resp.context_menu(|ui| {
         new_console_item(ui, cfg, schema, actions);
@@ -1341,6 +1366,7 @@ fn schema_menu(resp: egui::Response, p: &Palette, cfg: &ConnectionConfig, schema
             actions.push(Action::ImportCsv(cfg.id.clone(), schema.to_string(), None));
             ui.close_menu();
         }
+        new_assembly_item(ui, cfg, actions);
         let d = cfg.kind.dialect();
         if databug_sql::drop::drop_schema(d, schema, false).is_some() {
             ui.separator();
@@ -1376,10 +1402,14 @@ fn schema_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &L
                 actions.push(Action::NewTable(cfg.id.clone(), s.name.clone()));
                 ui.close_menu();
             }
+            if kind == ObjectKind::Assembly {
+                new_assembly_item(ui, cfg, actions);
+            }
             if databug_sql::drop::droppable(cfg.kind.dialect(), kind) {
                 ui.separator();
                 // with a filter, only the objects it shows
-                let label = if filtering { format!("Drop {} matching {}…", items.len(), kind.group_label()) } else { format!("Drop all {} {}…", items.len(), kind.group_label()) };
+                let verb = remove_word(kind);
+                let label = if filtering { format!("{verb} {} matching {}…", items.len(), kind.group_label()) } else { format!("{verb} all {} {}…", items.len(), kind.group_label()) };
                 if drop_item(ui, p, cfg, &label) {
                     let refs = items
                         .iter()
@@ -1440,13 +1470,20 @@ fn schema_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &L
                         actions.push(Action::EditObject(cfg.id.clone(), s.name.clone(), sref.clone()));
                         ui.close_menu();
                     }
+                    if obj.kind == ObjectKind::Assembly && cfg.kind == DbKind::MsSql {
+                        if ui.add_enabled(!cfg.read_only, egui::Button::new("Properties…")).on_hover_text("Owner and permission set").on_disabled_hover_text(format!("{} is read-only", cfg.name)).clicked() {
+                            actions.push(Action::AssemblyProperties(cfg.id.clone(), obj.clone()));
+                            ui.close_menu();
+                        }
+                        new_assembly_item(ui, cfg, actions);
+                    }
                     if ui.button("Copy name").clicked() {
                         actions.push(Action::Copy(name.clone()));
                         ui.close_menu();
                     }
                     if databug_sql::drop::droppable(cfg.kind.dialect(), obj.kind) {
                         ui.separator();
-                        if drop_item(ui, p, cfg, &format!("Drop {}…", obj.kind.label())) {
+                        if drop_item(ui, p, cfg, &format!("{} {}…", remove_word(obj.kind), obj.kind.label())) {
                             actions.push(Action::Drop(cfg.id.clone(), s.name.clone(), vec![sref.clone()]));
                         }
                     }

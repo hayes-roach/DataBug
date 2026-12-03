@@ -108,8 +108,7 @@ pub fn start_install(rt: &tokio::runtime::Handle, notify: Arc<dyn Fn() + Send + 
 fn verifying_client() -> anyhow::Result<reqwest::Client> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let tls = rustls::ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions()?.with_root_certificates(roots).with_no_client_auth();
+    let tls = rustls::ClientConfig::builder_with_provider(crate::tls::provider()).with_safe_default_protocol_versions()?.with_root_certificates(roots).with_no_client_auth();
     Ok(reqwest::Client::builder().use_preconfigured_tls(tls).connect_timeout(std::time::Duration::from_secs(15)).user_agent(concat!("DataBug/", env!("CARGO_PKG_VERSION"))).build()?)
 }
 

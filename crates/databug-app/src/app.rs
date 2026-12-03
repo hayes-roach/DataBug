@@ -7,6 +7,7 @@ use crate::dialogs::{ConnDialog, DialogOutcome};
 use crate::er::{ErAction, ErView};
 use crate::explorer::{Action, CatalogView, DbList, ExplorerCtx, ExplorerState};
 use crate::icons::Logos;
+use crate::assembly_dialog::{AssemblyDialog, AssemblyOutcome};
 use crate::drop_dialog::{DropDialog, DropOutcome, DropTarget};
 use crate::rename_dialog::{RenameDialog, RenameOutcome};
 use crate::table_editor::{EditorOutcome, TableEditor};
@@ -235,6 +236,8 @@ pub struct DataBugApp {
     rename: Option<RenameDialog>,
     /// The explorer's Drop… confirmation.
     drop: Option<DropDialog>,
+    /// SQL Server: New assembly, or an assembly's Properties.
+    assembly: Option<AssemblyDialog>,
     pending_sources: HashMap<u64, SourcePurpose>,
     dialog: Option<ConnDialog>,
     editing_conn: Option<String>,
@@ -272,6 +275,8 @@ pub struct DataBugApp {
     meta_state: HashMap<String, ConnState>,
     projects: Vec<Project>,
     theme_editor: bool,
+    /// Screenshots: a top bar menu to hold open ("settings", "theme").
+    shot_menu: Option<&'static str>,
     theme_dirty: bool,
     pending_search: Option<String>,
     db_search: Option<DbSearch>,
@@ -676,6 +681,7 @@ impl DataBugApp {
             csv: None,
             rename: None,
             drop: None,
+            assembly: None,
             pending_sources: HashMap::new(),
             dialog: None,
             editing_conn: None,
@@ -699,6 +705,7 @@ impl DataBugApp {
             meta_state: HashMap::new(),
             projects,
             theme_editor: false,
+            shot_menu: None,
             theme_dirty: false,
             pending_search: None,
             frame_stats: std::env::var_os("DATABUG_FRAME_STATS").map(|_| FrameStats::default()),
@@ -1948,6 +1955,18 @@ impl DataBugApp {
                 let references = databug_sql::drop::outside_references(&table_names, &schema, &tables);
                 self.drop = Some(DropDialog::new(id, cfg.name.clone(), cfg.production, d, schema, DropTarget::Objects(objs), references));
             }
+            Action::NewAssembly(id) | Action::AssemblyProperties(id, _) if self.conn(&id).is_some_and(|c| c.read_only) => {
+                let name = self.conn(&id).map(|c| c.name.clone()).unwrap_or_default();
+                self.toast(format!("{name} is read-only"));
+            }
+            Action::NewAssembly(id) => {
+                let Some(cfg) = self.conn(&id).cloned() else { return };
+                self.assembly = Some(AssemblyDialog::new_assembly(id, cfg.name.clone()));
+            }
+            Action::AssemblyProperties(id, o) => {
+                let Some(cfg) = self.conn(&id).cloned() else { return };
+                self.assembly = Some(AssemblyDialog::properties(id, cfg.name.clone(), o.name.clone(), &o.detail, o.ident.clone(), o.table.clone().unwrap_or_default()));
+            }
             Action::DropSchema(id, schema) => {
                 let Some(cfg) = self.conn(&id).cloned() else { return };
                 if cfg.read_only {
@@ -2096,16 +2115,36 @@ impl DataBugApp {
     /// confirmation; the run doesn't ask again.
     fn run_drop(&mut self, dd: DropDialog, ctx: &egui::Context) {
         let what = dd.what();
-        let script = format!("-- Drop {what}\n{}", dd.script());
+        let verb = dd.verb();
+        let script = format!("-- {verb} {what}\n{}", dd.script());
         let ti = self.open_console(&dd.conn_id, Some(script.clone()), ctx);
         let tab = &mut self.tabs[ti];
-        tab.title = format!("Drop {what}");
+        tab.title = format!("{verb} {what}");
         tab.editor.select(0..0);
         let stmts: Vec<(String, Range<usize>)> = split_statements(&script, dd.dialect).into_iter().map(|r| (script[r.clone()].to_string(), r)).filter(|(s, _)| !s.trim_start().starts_with("--") || s.lines().any(|l| !l.trim_start().starts_with("--") && !l.trim().is_empty())).collect();
         if stmts.is_empty() {
             return;
         }
-        tab.after_job = Some((true, Some(format!("Dropped {what}"))));
+        tab.after_job = Some((true, Some(format!("{} {what}", dd.verb_past()))));
+        self.active = ti;
+        self.dispatch(ti, stmts, None, None, ctx);
+    }
+
+    /// Run an assembly dialog's statements in a query console of their own;
+    /// the explorer reloads afterwards.
+    fn run_assembly(&mut self, ad: AssemblyDialog, ctx: &egui::Context) {
+        let title = ad.title();
+        let script = ad.script();
+        let ti = self.open_console(&ad.conn_id, Some(script.clone()), ctx);
+        let tab = &mut self.tabs[ti];
+        tab.title = title.clone();
+        tab.editor.select(0..0);
+        let stmts: Vec<(String, Range<usize>)> = split_statements(&script, Dialect::MsSql).into_iter().map(|r| (script[r.clone()].to_string(), r)).filter(|(s, _)| !s.trim().is_empty()).collect();
+        if stmts.is_empty() {
+            return;
+        }
+        let done = if ad.is_new() { format!("Created assembly {}", ad.name.trim()) } else { format!("Saved {}", ad.name) };
+        tab.after_job = Some((true, Some(done)));
         self.active = ti;
         self.dispatch(ti, stmts, None, None, ctx);
     }
@@ -3319,6 +3358,9 @@ impl DataBugApp {
                     ui.spacing_mut().item_spacing.x = 4.0;
                 }
                 let theme_btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Palette), "", false, true).on_hover_text("Theme and colors");
+                if self.shot_menu == Some("theme") {
+                    ui.memory_mut(|m| m.open_popup(theme_btn.id.with("menu")));
+                }
                 tb::dropdown(ui, &theme_btn, 180.0, |ui| {
                     ui.label(RichText::new("Theme").font(bold(13.0)));
                     for k in ThemeKind::ALL {
@@ -3330,67 +3372,83 @@ impl DataBugApp {
                     }
                     ui.separator();
                     // the color editor lists the editor's colors first (text,
-                    // keywords, strings, …); a color picker can't open inside
-                    // this menu, which closes when another popup opens
-                    if ui.button("Editor text colors…").on_hover_text("Text, keywords, strings, comments and more in the query console editor").clicked() {
-                        self.theme_editor = true;
-                        tb::close(ui);
-                    }
-                    if ui.button("Customize colors…").clicked() {
+                    // keywords, strings, …), then the interface's; a color picker
+                    // can't open inside this menu, which closes when another opens
+                    if ui.add(egui::Button::new("Customize colors…").min_size(egui::vec2(ui.available_width(), 24.0))).on_hover_text("Editor text, keywords, strings, comments and the interface's colors").clicked() {
                         self.theme_editor = true;
                         tb::close(ui);
                     }
                 });
                 let mut check_now = false;
                 let gear = tb::button(ui, p, Kind::Ghost, Some(Icon::Gear), "", false, true).on_hover_text("Settings");
-                tb::dropdown(ui, &gear, 260.0, |ui| {
+                if self.shot_menu == Some("settings") {
+                    ui.memory_mut(|m| m.open_popup(gear.id.with("menu")));
+                }
+                tb::dropdown(ui, &gear, 300.0, |ui| {
                     ui.label(RichText::new("Settings").font(bold(13.0)));
-                    ui.add_space(4.0);
+                    ui.add_space(6.0);
                     let mut changed = false;
-                    ui.horizontal(|ui| {
+                    // every button here is a regular button, as in the dialogs:
+                    // the same height, padding and corners
+                    let square = |ui: &mut egui::Ui, text: &str| ui.add(egui::Button::new(text).min_size(egui::vec2(26.0, 24.0)));
+                    egui::Grid::new("settings-grid").num_columns(2).striped(false).spacing([14.0, 8.0]).show(ui, |ui| {
                         ui.label("Row limit");
                         changed |= ui.add(egui::DragValue::new(&mut self.settings.row_limit).range(100..=1_000_000).speed(100)).changed();
-                    });
-                    ui.horizontal(|ui| {
+                        ui.end_row();
+
                         ui.label("Text size");
-                        let mut pct = (self.settings.ui_scale * 100.0).round() as i32;
-                        if ui.small_button("−").on_hover_text("Smaller  (Ctrl/⌘ −)").clicked() {
-                            pct -= 10;
-                        }
-                        ui.add(egui::DragValue::new(&mut pct).range(70..=200).suffix("%").speed(1));
-                        if ui.small_button("+").on_hover_text("Larger  (Ctrl/⌘ +)").clicked() {
-                            pct += 10;
-                        }
-                        if ui.small_button("Reset").on_hover_text("100%  (Ctrl/⌘ 0)").clicked() {
-                            pct = 100;
-                        }
-                        let new = (pct.clamp(70, 200) as f32) / 100.0;
-                        if (new - self.settings.ui_scale).abs() > 0.001 {
-                            self.settings.ui_scale = new;
-                            changed = true;
-                        }
-                    });
-                    ui.label(RichText::new("Scales everything: menus, explorer, results and editor.").size(11.0).color(p.faint));
-                    ui.horizontal(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            let mut pct = (self.settings.ui_scale * 100.0).round() as i32;
+                            if square(ui, "−").on_hover_text("Smaller  (Ctrl/⌘ −)").clicked() {
+                                pct -= 10;
+                            }
+                            ui.add(egui::DragValue::new(&mut pct).range(70..=200).suffix("%").speed(1));
+                            if square(ui, "+").on_hover_text("Larger  (Ctrl/⌘ +)").clicked() {
+                                pct += 10;
+                            }
+                            ui.add_space(2.0);
+                            if ui.add_enabled(pct != 100, egui::Button::new("Reset").min_size(egui::vec2(0.0, 24.0))).on_hover_text("100%  (Ctrl/⌘ 0)").clicked() {
+                                pct = 100;
+                            }
+                            let new = (pct.clamp(70, 200) as f32) / 100.0;
+                            if (new - self.settings.ui_scale).abs() > 0.001 {
+                                self.settings.ui_scale = new;
+                                changed = true;
+                            }
+                        });
+                        ui.end_row();
+
                         ui.label("Editor font size");
                         changed |= ui.add(egui::DragValue::new(&mut self.settings.code_font_size).range(10.0..=22.0).speed(0.25)).changed();
+                        ui.end_row();
                     });
+                    ui.add_space(2.0);
+                    ui.label(RichText::new("Text size scales the whole app.").size(11.0).color(p.faint));
+                    ui.add_space(4.0);
                     changed |= crate::theme::checkbox(ui, p, &mut self.settings.auto_complete, "Show completion while typing").changed();
+                    ui.add_space(4.0);
                     ui.separator();
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("DataBug {}", crate::update::current_version())).color(p.muted));
-                        let label = if self.updates.checking { "Checking…" } else { "Check for updates" };
-                        if ui.add_enabled(!self.updates.checking, egui::Button::new(label)).clicked() {
-                            check_now = true;
-                        }
+                        ui.label(RichText::new(format!("DataBug {}", crate::update::current_version())).strong());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let label = if self.updates.checking { "Checking…" } else { "Check for updates" };
+                            if ui.add_enabled(!self.updates.checking, egui::Button::new(label).min_size(egui::vec2(0.0, 24.0))).clicked() {
+                                check_now = true;
+                            }
+                        });
                     });
+                    ui.add_space(2.0);
+                    changed |= crate::theme::checkbox(ui, p, &mut self.settings.check_updates, "Check for updates automatically").on_hover_text("Asks GitHub for the latest release at startup and once a day. Nothing installs without your click.").changed();
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Apache-2.0 · use at your own risk, no warranty").size(11.0).color(p.faint));
-                        if ui.small_button("License").clicked() {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.label(RichText::new("Apache-2.0 · use at your own risk, no warranty ·").size(11.0).color(p.faint));
+                        if ui.add(egui::Label::new(RichText::new("License").size(11.0).color(p.accent)).sense(egui::Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                             crate::update::open_page(&format!("https://github.com/{}/blob/main/LICENSE", crate::update::REPO));
                         }
                     });
-                    changed |= crate::theme::checkbox(ui, p, &mut self.settings.check_updates, "Check for updates automatically").on_hover_text("Asks GitHub for the latest release at startup and once a day. Nothing installs without your click.").changed();
                     if changed {
                         self.store.save_settings(&self.settings);
                     }
@@ -4091,14 +4149,29 @@ impl DataBugApp {
                 RenameOutcome::Apply => self.apply_rename(ctx),
             }
         }
+        if let Some(ad) = self.assembly.as_mut() {
+            match ad.show(ctx, p) {
+                AssemblyOutcome::Open => {}
+                AssemblyOutcome::Cancel => self.assembly = None,
+                AssemblyOutcome::Script => {
+                    let ad = self.assembly.take().unwrap();
+                    let text = format!("-- Review before running\n{}", ad.script());
+                    self.open_script(&ad.conn_id, &ad.title(), text, ctx);
+                }
+                AssemblyOutcome::Apply => {
+                    let ad = self.assembly.take().unwrap();
+                    self.run_assembly(ad, ctx);
+                }
+            }
+        }
         if let Some(dd) = self.drop.as_mut() {
             match dd.show(ctx, p) {
                 DropOutcome::Open => {}
                 DropOutcome::Cancel => self.drop = None,
                 DropOutcome::Script => {
                     let dd = self.drop.take().unwrap();
-                    let text = format!("-- Review before running: this permanently drops {}\n{}", dd.what(), dd.script());
-                    self.open_script(&dd.conn_id, &format!("Drop {}", dd.what()), text, ctx);
+                    let text = format!("-- Review before running: this permanently {}s {}\n{}", dd.verb().to_lowercase(), dd.what(), dd.script());
+                    self.open_script(&dd.conn_id, &format!("{} {}", dd.verb(), dd.what()), text, ctx);
                 }
                 DropOutcome::Drop => {
                     let dd = self.drop.take().unwrap();
@@ -4485,6 +4558,19 @@ impl DataBugApp {
                             self.settings.theme = ThemeKind::Midnight;
                             self.theme_editor = true;
                         }
+                        "assembly-new" | "assembly-props" | "assembly-delete" => {
+                            // the SQL Server connection's assembly dialogs, on a sample
+                            // assembly (nothing runs)
+                            let id = self.connections.iter().find(|c| c.kind == DbKind::MsSql).or(self.connections.first()).map(|c| c.id.clone()).unwrap_or_default();
+                            let o = databug_core::DbObject { name: "SalesTools".into(), kind: ObjectKind::Assembly, detail: "external access".into(), ident: "dbo".into(), table: Some(r"C:\clr\SalesTools.dll".into()) };
+                            match self.screenshot.as_ref().map(|s| s.scene.clone()).as_deref() {
+                                Some("assembly-new") => self.apply(Action::NewAssembly(id), ctx),
+                                Some("assembly-props") => self.apply(Action::AssemblyProperties(id, o), ctx),
+                                _ => self.apply(Action::Drop(id, "dbo".into(), vec![SourceRef::from_object(&o)]), ctx),
+                            }
+                        }
+                        "settings-menu" => self.shot_menu = Some("settings"),
+                        "theme-menu" => self.shot_menu = Some("theme"),
                         "pg-schemas" => {
                             let id = self.connections.first().map(|c| c.id.clone()).unwrap_or_default();
                             self.apply(Action::SetSchemas(id.clone(), Some(vec!["public".into(), "analytics".into(), "reporting".into()])), ctx);

@@ -430,6 +430,8 @@ pub fn inspect(src: &str, catalog: Option<&Catalog>, dialect: Dialect) -> Vec<Di
     if matches!(dialect, Dialect::Mongo | Dialect::Redis) {
         return out;
     }
+    // routines this script creates: not in the catalog yet, but not unknown
+    let created = created_routines(src, dialect);
     for range in split_statements(src, dialect) {
         let stmt = &src[range.clone()];
         let base = range.start;
@@ -461,7 +463,7 @@ pub fn inspect(src: &str, catalog: Option<&Catalog>, dialect: Dialect) -> Vec<Di
         }
         // procedures and functions that don't exist
         let toks = significant(&tokenize(stmt, dialect));
-        unknown_routines(stmt, base, &toks, &refs, cat, dialect, &mut out);
+        unknown_routines(stmt, base, &toks, &refs, cat, dialect, &created, &mut out);
         // qualified column references: alias.column
         // only queries and DML qualify columns with aliases (not EXEC schema.proc)
         let first = toks.first().map(|t| t.text(stmt).to_ascii_uppercase()).unwrap_or_default();
@@ -533,12 +535,16 @@ fn is_routine(k: ObjectKind) -> bool {
 /// routines at all (some engines' introspection doesn't), never for names in
 /// another database, and never for unqualified function calls (built-ins
 /// like `COUNT(…)` aren't in the catalog) or system procedures (`sp_…`).
-fn unknown_routines(stmt: &str, base: usize, toks: &[Token], refs: &[TableRef], cat: &Catalog, dialect: Dialect, out: &mut Vec<Diagnostic>) {
+#[allow(clippy::too_many_arguments)]
+fn unknown_routines(stmt: &str, base: usize, toks: &[Token], refs: &[TableRef], cat: &Catalog, dialect: Dialect, created: &[String], out: &mut Vec<Diagnostic>) {
     let has_routines = cat.schemas.iter().any(|s| s.objects.iter().any(|o| is_routine(o.kind)));
     if !has_routines {
         return;
     }
     let exists = |schema: Option<&str>, name: &str| -> bool {
+        if created.iter().any(|c| c.eq_ignore_ascii_case(name)) {
+            return true;
+        }
         let found = |s: &databug_core::SchemaInfo| s.objects.iter().any(|o| is_routine(o.kind) && o.name.eq_ignore_ascii_case(name)) || s.table(name).is_some();
         match schema {
             Some(sc) => cat.schema(sc).map(found).unwrap_or(true), // unknown schema: don't guess
@@ -606,9 +612,47 @@ fn unknown_routines(stmt: &str, base: usize, toks: &[Token], refs: &[TableRef], 
     }
 }
 
+/// Names of the procedures and functions `src` creates or alters
+/// (`CREATE [OR ALTER | OR REPLACE] FUNCTION [dbo].[name]` …), without schema.
+fn created_routines(src: &str, dialect: Dialect) -> Vec<String> {
+    let toks = significant(&tokenize(src, dialect));
+    let word = |t: &Token| t.text(src).to_ascii_uppercase();
+    let mut out = Vec::new();
+    for (i, t) in toks.iter().enumerate() {
+        if i == 0 || !matches!(word(t).as_str(), "FUNCTION" | "PROCEDURE" | "PROC" | "AGGREGATE") || !matches!(word(&toks[i - 1]).as_str(), "CREATE" | "ALTER" | "REPLACE") {
+            continue;
+        }
+        // the name: the last part of schema.name
+        let mut j = i + 1;
+        let mut last = None;
+        while let Some(n) = toks.get(j).filter(|n| n.is_name()) {
+            last = Some(unquote(n.text(src)));
+            if toks.get(j + 1).is_some_and(|x| x.is_punct(src, ".")) {
+                j += 2;
+            } else {
+                break;
+            }
+        }
+        out.extend(last);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn routines_being_created_are_not_unknown() {
+        use databug_core::{DbObject, SchemaInfo};
+        let proc_ = DbObject { name: "existing".into(), kind: ObjectKind::Procedure, detail: String::new(), ident: String::new(), table: None };
+        let cat = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![], objects: vec![proc_] }] };
+        let errs = |sql: &str| inspect(sql, Some(&cat), Dialect::MsSql).into_iter().filter(|d| d.severity == Severity::Error).count();
+        assert_eq!(errs("CREATE OR ALTER FUNCTION [dbo].[_fGetVariableIntervals](@x int) RETURNS int AS BEGIN RETURN dbo._fGetVariableIntervals(@x - 1) END"), 0);
+        assert_eq!(errs("CREATE PROCEDURE dbo.load_all AS SELECT 1\nGO\nEXEC dbo.load_all"), 0);
+        // something else that doesn't exist still is
+        assert_eq!(errs("SELECT dbo.nope(1)"), 1);
+    }
 
     #[test]
     fn other_databases_are_not_checked_here() {

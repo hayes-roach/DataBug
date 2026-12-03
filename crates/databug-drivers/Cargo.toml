@@ -6,16 +6,19 @@ license.workspace = true
 rust-version.workspace = true
 
 [features]
+# rustls with DataBug's crypto provider (aws-lc-rs, post-quantum key
+# exchange first), for every driver whose connections use rustls
+tls = ["dep:rustls"]
 default = ["postgres", "mysql", "mssql", "sqlite", "mongodb", "cockroachdb", "timescaledb", "questdb", "h2", "duckdb", "cassandra", "couchdb", "influxdb", "oracle", "db2", "spark", "redis", "ssh"]
-postgres = ["dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:webpki-roots"]
-mysql = ["dep:mysql_async", "dep:rustls"]
-mssql = ["dep:tiberius", "dep:tokio-util", "dep:chrono"]
+postgres = ["dep:tokio-postgres", "dep:tokio-postgres-rustls", "tls", "dep:webpki-roots"]
+mysql = ["dep:mysql_async", "tls"]
+mssql = ["dep:tiberius", "dep:tokio-util", "dep:chrono", "dep:tracing", "tls"]
 # Windows authentication on macOS/Linux through a Kerberos ticket (`kinit`).
 # Needs the GSSAPI headers at build time (libkrb5-dev / krb5-devel); macOS has them.
 # On Windows, Windows authentication is always built in (SSPI).
 kerberos = ["mssql", "tiberius/integrated-auth-gssapi", "tokio/process"]
 sqlite = ["dep:rusqlite"]
-mongodb = ["dep:mongodb", "dep:json5"]
+mongodb = ["dep:mongodb", "dep:json5", "tls"]
 # Engines that speak the PostgreSQL wire protocol reuse the Postgres driver
 # with their own introspection. H2 is reached through its PostgreSQL server
 # mode (`-pg`).
@@ -26,15 +29,14 @@ h2 = ["postgres"]
 # DuckDB isn't compiled in: its official shared library (libduckdb) is
 # downloaded on demand from DuckDB's GitHub releases, checked against a
 # pinned SHA-256, and loaded at run time.
-duckdb = ["dep:libloading", "dep:flate2", "dep:tar", "dep:sha2", "dep:reqwest", "dep:rustls", "dep:webpki-roots"]
-cassandra = ["dep:scylla", "dep:rustls"]
-# TLS for Cassandra. Not in the default build: scylla's rustls support turns
-# on rustls' aws-lc crypto backend, a C library (needs cmake on some systems).
+duckdb = ["dep:libloading", "dep:flate2", "dep:tar", "dep:sha2", "dep:reqwest", "tls", "dep:webpki-roots"]
+cassandra = ["dep:scylla", "tls"]
+# TLS for Cassandra. Not in the default build.
 cassandra-tls = ["cassandra", "scylla/rustls-023"]
-couchdb = ["dep:reqwest", "dep:json5", "dep:rustls"]
-influxdb = ["dep:reqwest", "dep:rustls"]
+couchdb = ["dep:reqwest", "dep:json5", "tls"]
+influxdb = ["dep:reqwest", "tls"]
 # Redis over its own protocol; TLS through tokio-rustls like the other drivers.
-redis = ["dep:redis", "dep:tokio-rustls", "dep:rustls"]
+redis = ["dep:redis", "dep:tokio-rustls", "tls"]
 # SSH tunnels to databases behind a bastion host (pure Rust, ring crypto)
 ssh = ["dep:russh"]
 # Oracle loads Oracle Instant Client at run time, when you connect; building
@@ -60,13 +62,18 @@ futures-util.workspace = true
 
 tokio-postgres = { version = "0.7", optional = true }
 tokio-postgres-rustls = { version = "0.13", optional = true }
-rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# TLS through aws-lc-rs (already built for tiberius), for its post-quantum
+# key exchange: see tls.rs
+rustls = { version = "0.23", optional = true, default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 redis = { version = "~1.7", optional = true, default-features = false, features = ["aio", "tokio-comp"] }
-tokio-rustls = { version = "0.26", optional = true, default-features = false, features = ["ring", "tls12", "logging"] }
+tokio-rustls = { version = "0.26", optional = true, default-features = false, features = ["aws_lc_rs", "tls12", "logging"] }
 webpki-roots = { version = "0.26", optional = true }
 mysql_async = { version = "0.37", optional = true, default-features = false, features = ["minimal-rust", "default-rustls-no-provider"] }
-tiberius = { version = "0.13", optional = true, default-features = false, features = ["tds73", "rustls", "chrono", "winauth"] }
+# pinned exactly: mssql_info.rs picks the server's messages out of tiberius's
+# debug log by the line that logs them, so an upgrade must check that line
+tiberius = { version = "=0.13.0", optional = true, default-features = false, features = ["tds73", "rustls", "chrono", "winauth"] }
 tokio-util = { version = "0.7", optional = true, features = ["compat"] }
+tracing = { version = "0.1", optional = true, default-features = false, features = ["std"] }
 chrono = { version = "0.4", optional = true, default-features = false, features = ["std"] }
 rusqlite = { version = "0.42", optional = true, features = ["bundled", "column_decltype"] }
 mongodb = { version = "3", optional = true }

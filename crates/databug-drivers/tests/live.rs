@@ -1179,3 +1179,49 @@ async fn ssh_tunnel_end_to_end() {
     assert!(e.contains("host key changed"), "{e}");
     let _ = std::fs::remove_file(&known);
 }
+
+/// `DATABUG_TEST_MSSQL`: the server's informational messages reach the
+/// Messages output: PRINT, and SET STATISTICS IO and TIME after a query.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mssql_messages() {
+    let Some(p) = env_parts("DATABUG_TEST_MSSQL") else { return };
+    let mut cfg = ConnectionConfig::new(DbKind::MsSql);
+    cfg.host = p[0].clone();
+    cfg.port = p[1].parse().unwrap();
+    cfg.user = p[2].clone();
+    cfg.database = "tempdb".into();
+    cfg.trust_server_cert = true;
+    let mut conn = connect(&cfg, Some(&p[3])).await.unwrap();
+    let c = run(&mut conn, "PRINT 'hello from PRINT'", 10).await.unwrap();
+    assert_eq!(c.messages, vec!["hello from PRINT"]);
+    run(&mut conn, "SET STATISTICS TIME, IO ON;", 10).await.unwrap();
+    let c = run(&mut conn, "SELECT name FROM sys.objects WHERE object_id < 10", 10).await.unwrap();
+    eprintln!("{:#?}", c.messages);
+    assert!(c.messages.iter().any(|m| m.contains("Table 'sysschobjs'") || m.contains("Scan count")), "{:?}", c.messages);
+    assert!(c.messages.iter().any(|m| m.contains("SQL Server Execution Times")), "{:?}", c.messages);
+    assert!(!c.columns.is_empty());
+}
+
+/// `DATABUG_TEST_MSSQL`: *New assembly* and an assembly's Properties write
+/// SQL the server parses. With no .dll at the path and no such assembly,
+/// the server says so instead of reporting a syntax error.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mssql_assembly_statements_parse() {
+    use databug_sql::assembly::{alter, create, PermissionSet};
+    let Some(p) = env_parts("DATABUG_TEST_MSSQL") else { return };
+    let mut cfg = ConnectionConfig::new(DbKind::MsSql);
+    cfg.host = p[0].clone();
+    cfg.port = p[1].parse().unwrap();
+    cfg.user = p[2].clone();
+    cfg.database = "tempdb".into();
+    cfg.trust_server_cert = true;
+    let mut conn = connect(&cfg, Some(&p[3])).await.unwrap();
+    let e = run(&mut conn, &create("databug_missing", "dbo", "/tmp/databug-missing/none.dll", PermissionSet::ExternalAccess), 10).await.err().unwrap().to_string();
+    eprintln!("create: {e}");
+    assert!(!e.to_lowercase().contains("syntax"), "{e}");
+    for sql in alter("databug_missing", "dbo", "guest", Some(PermissionSet::Safe), PermissionSet::Unsafe) {
+        let e = run(&mut conn, &sql, 10).await.err().unwrap().to_string();
+        eprintln!("{sql}: {e}");
+        assert!(!e.to_lowercase().contains("syntax"), "{e}");
+    }
+}

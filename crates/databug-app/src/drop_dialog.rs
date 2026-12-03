@@ -58,6 +58,24 @@ impl DropDialog {
         }
     }
 
+    /// "Delete" for assemblies (as SQL Server's own tools call it), "Drop"
+    /// for everything else.
+    pub fn verb(&self) -> &'static str {
+        match &self.target {
+            DropTarget::Objects(v) if !v.is_empty() && v.iter().all(|o| o.kind == databug_core::ObjectKind::Assembly) => "Delete",
+            _ => "Drop",
+        }
+    }
+
+    /// "Deleted" / "Dropped".
+    pub fn verb_past(&self) -> &'static str {
+        if self.verb() == "Delete" {
+            "Deleted"
+        } else {
+            "Dropped"
+        }
+    }
+
     pub fn statements(&self) -> Vec<Stmt> {
         match &self.target {
             DropTarget::Schema => dr::drop_schema(self.dialect, &self.schema, self.cascade).into_iter().collect(),
@@ -84,7 +102,8 @@ impl DropDialog {
         let mut outcome = DropOutcome::Open;
         let mut open = true;
         let what = self.what();
-        egui::Window::new(RichText::new(format!("Drop {what}?")).font(bold(15.0)))
+        let verb = self.verb();
+        egui::Window::new(RichText::new(format!("{verb} {what}?")).font(bold(15.0)))
             .id(egui::Id::new("drop-confirm"))
             .open(&mut open)
             .collapsible(false)
@@ -171,7 +190,7 @@ impl DropDialog {
                         outcome = DropOutcome::Script;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let label = RichText::new(format!("Drop {what}")).color(Color32::WHITE);
+                        let label = RichText::new(format!("{verb} {what}")).color(Color32::WHITE);
                         // Enter never drops: only a click on the button does
                         if ui.add_enabled(ready, egui::Button::new(label).fill(p.danger)).clicked() {
                             outcome = DropOutcome::Drop;

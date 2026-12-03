@@ -6,6 +6,27 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- SQL Server: *New assembly…* in a schema's right-click menu and on the Assemblies folder, asking for the name, owner, permission set (Safe, External access, Unrestricted) and the .dll's path
+- SQL Server: *Properties…* on an assembly changes its owner and permission set
+- SQL Server: `PRINT` and `SET STATISTICS IO, TIME` output show in the Output log (the driver had been dropping them)
+
+### Changed
+
+- Assemblies are deleted, not dropped, in the explorer: *Delete assembly…*, *Delete all N assemblies…*
+- The theme menu has one *Customize colors…* item (*Editor text colors…* opened the same window)
+- The settings menu's buttons look like the rest of the app's, in a tidier layout
+- The theme and settings menus open leftwards, clear of the window's right edge
+
+### Fixed
+
+- `CREATE OR ALTER FUNCTION [dbo].[name]` (or a procedure) no longer marks its own name as unknown, nor calls to it later in the script
+
+### Security
+
+- Post-quantum key exchange for TLS: every database connection (and the DuckDB download) offers the hybrid X25519MLKEM768 first, through rustls' aws-lc-rs backend instead of ring, so traffic recorded today can't be decrypted later by a quantum computer when the server supports it too. Servers that don't fall back to X25519. SSH tunnels already preferred `mlkem768x25519-sha256`
+
 ## [0.25.0] - 2026-12-02
 
 ### Changed

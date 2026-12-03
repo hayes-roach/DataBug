@@ -183,10 +183,11 @@ pub struct DbObject {
     /// Argument list for routines, target table for triggers, base object for synonyms.
     #[serde(default)]
     pub detail: String,
-    /// Engine identity used to fetch the definition (e.g. a Postgres `regprocedure`).
+    /// Engine identity used to fetch the definition (e.g. a Postgres
+    /// `regprocedure`); a SQL Server assembly's owner.
     #[serde(default)]
     pub ident: String,
-    /// Table the object belongs to (triggers).
+    /// Table the object belongs to (triggers); a SQL Server assembly's file.
     #[serde(default)]
     pub table: Option<String>,
 }

@@ -146,11 +146,25 @@ pub fn dropdown(ui: &mut Ui, resp: &Response, width: f32, add: impl FnOnce(&mut 
     if resp.clicked() {
         ui.memory_mut(|m| m.toggle_popup(id));
     }
-    egui::popup::popup_below_widget(ui, id, resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+    // a menu that would reach the window's right edge opens leftwards instead,
+    // its right side under the button's and clear of the window border.
+    // egui opens menus rightwards only, so the button's rect is moved for it
+    // (clicks are still checked against the real button)
+    let mut anchor = resp.clone();
+    let screen = ui.ctx().screen_rect();
+    let popup_w = ui.ctx().memory(|m| m.area_rect(id)).map_or(width + 16.0, |r| r.width());
+    if resp.rect.left() + popup_w > screen.right() - MENU_EDGE {
+        let right = resp.rect.right().min(screen.right() - MENU_EDGE);
+        anchor.rect = anchor.rect.translate(egui::vec2(right - popup_w - resp.rect.left(), 0.0));
+    }
+    egui::popup::popup_below_widget(ui, id, &anchor, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
         ui.set_min_width(width);
         add(ui);
     });
 }
+
+/// The least room between a dropdown menu and the window's edge.
+const MENU_EDGE: f32 = 10.0;
 
 pub fn close(ui: &Ui) {
     ui.memory_mut(|m| m.close_popup());

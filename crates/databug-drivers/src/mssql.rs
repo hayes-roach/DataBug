@@ -169,8 +169,13 @@ impl MsConn {
         }
         let current = collect(self, "SELECT SCHEMA_NAME()").await?;
         let default = current.first().and_then(|r| r[0].clone()).unwrap_or_else(|| "dbo".into());
-        for r in collect(self, "SELECT name, permission_set_desc FROM sys.assemblies WHERE is_user_defined = 1").await.unwrap_or_default() {
-            extras.objects.push((default.clone(), DbObject { name: cell(&r, 0), kind: ObjectKind::Assembly, detail: cell(&r, 1).to_lowercase().replace('_', " "), ident: String::new(), table: None }));
+        // an assembly's owner goes in `ident` and its file in `table`, for
+        // its Properties
+        let assemblies = "SELECT a.name, a.permission_set_desc, USER_NAME(a.principal_id), f.name FROM sys.assemblies a \
+                          LEFT JOIN sys.assembly_files f ON f.assembly_id = a.assembly_id AND f.file_id = 1 WHERE a.is_user_defined = 1";
+        for r in collect(self, assemblies).await.unwrap_or_default() {
+            let file = cell(&r, 3);
+            extras.objects.push((default.clone(), DbObject { name: cell(&r, 0), kind: ObjectKind::Assembly, detail: cell(&r, 1).to_lowercase().replace('_', " "), ident: cell(&r, 2), table: (!file.is_empty()).then_some(file) }));
         }
         Ok(build_catalog(rows, default, schemas.into_iter().filter_map(|r| r[0].clone()).collect(), extras))
     }
@@ -337,47 +342,74 @@ impl DbConnection for MsConn {
     }
 
     async fn execute(&mut self, stmt: &str, opts: &ExecOptions, sink: &Sink) -> anyhow::Result<()> {
-        if wants_row_count(stmt) {
-            let r = self.client.execute(stmt, &[]).await.map_err(ms_error)?;
-            sink(QueryEvent::Affected(r.total()));
-            return Ok(());
-        }
-        let mut stream = self.client.simple_query(stmt).await.map_err(ms_error)?;
-        let mut batch: Option<Batcher<'_>> = None;
-        let mut keep = true;
-        let mut any = false;
-        while let Some(item) = stream.try_next().await.map_err(ms_error)? {
-            match item {
-                QueryItem::Metadata(m) => {
-                    drop(batch.take());
-                    let cols = m.columns().iter().map(|c| ColumnMeta::new(c.name(), type_name(c))).collect();
-                    batch = Some(Batcher::new(sink, cols, opts.row_limit));
-                    keep = true;
-                    any = true;
-                }
-                QueryItem::Row(row) => {
-                    if !keep {
-                        continue;
+        // the server's PRINT and SET STATISTICS output, which tiberius only logs
+        let messages = crate::mssql_info::Messages::default();
+        let pass_on = |sink: &Sink| {
+            for m in messages.take() {
+                sink(QueryEvent::Message(m));
+            }
+        };
+        let run = async {
+            if wants_row_count(stmt) {
+                let r = self.client.execute(stmt, &[]).await.map_err(ms_error);
+                pass_on(sink);
+                sink(QueryEvent::Affected(r?.total()));
+                return Ok(());
+            }
+            let mut stream = self.client.simple_query(stmt).await.map_err(ms_error)?;
+            let mut batch: Option<Batcher<'_>> = None;
+            let mut keep = true;
+            let mut any = false;
+            loop {
+                let item = stream.try_next().await.map_err(ms_error);
+                let item = match item {
+                    Ok(Some(item)) => item,
+                    Ok(None) => break,
+                    Err(e) => {
+                        drop(batch.take());
+                        pass_on(sink);
+                        return Err(e);
                     }
-                    let Some(b) = batch.as_mut() else { continue };
-                    for (_, data) in row.cells() {
-                        let rs = b.cells();
-                        let mut is_value = false;
-                        rs.push_with(|s| is_value = cell_text(data, s));
-                        if !is_value {
-                            // push_with already appended an empty cell; mark it null by re-pushing
-                            rs.mark_last_null();
+                };
+                match item {
+                    QueryItem::Metadata(m) => {
+                        drop(batch.take());
+                        pass_on(sink);
+                        let cols = m.columns().iter().map(|c| ColumnMeta::new(c.name(), type_name(c))).collect();
+                        batch = Some(Batcher::new(sink, cols, opts.row_limit));
+                        keep = true;
+                        any = true;
+                    }
+                    QueryItem::Row(row) => {
+                        if !keep {
+                            continue;
                         }
+                        let Some(b) = batch.as_mut() else { continue };
+                        for (_, data) in row.cells() {
+                            let rs = b.cells();
+                            let mut is_value = false;
+                            rs.push_with(|s| is_value = cell_text(data, s));
+                            if !is_value {
+                                // push_with already appended an empty cell; mark it null by re-pushing
+                                rs.mark_last_null();
+                            }
+                        }
+                        keep = b.row_done();
                     }
-                    keep = b.row_done();
                 }
             }
-        }
-        drop(batch);
-        if !any {
-            sink(QueryEvent::Message("Commands completed".into()));
-        }
-        Ok(())
+            drop(batch);
+            let caught = messages.take();
+            let printed = !caught.is_empty();
+            for m in caught {
+                sink(QueryEvent::Message(m));
+            }
+            if !any && !printed {
+                sink(QueryEvent::Message("Commands completed".into()));
+            }
+            Ok(())
+        };
+        tracing::instrument::WithSubscriber::with_subscriber(run, messages.dispatch()).await
     }
 
     async fn list_databases(&mut self) -> anyhow::Result<(Vec<String>, String)> {

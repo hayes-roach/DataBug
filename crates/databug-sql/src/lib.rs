@@ -5,6 +5,7 @@
 //! language server (LSP) for other editors.
 
 pub mod analyze;
+pub mod assembly;
 pub mod complete;
 pub mod ddl;
 pub mod diff;

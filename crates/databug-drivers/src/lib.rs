@@ -12,6 +12,8 @@ pub mod plan;
 mod mongo;
 #[cfg(feature = "mssql")]
 mod mssql;
+#[cfg(feature = "mssql")]
+mod mssql_info;
 #[cfg(feature = "mysql")]
 mod mysql;
 #[cfg(feature = "postgres")]
@@ -44,7 +46,7 @@ mod oracle;
 mod odbc;
 #[cfg(any(feature = "couchdb", feature = "influxdb", feature = "duckdb"))]
 mod http;
-#[cfg(any(feature = "postgres", feature = "cassandra-tls", feature = "couchdb", feature = "influxdb", feature = "redis"))]
+#[cfg(feature = "tls")]
 mod tls;
 #[cfg(any(feature = "postgres", feature = "duckdb", feature = "oracle", feature = "db2", feature = "spark"))]
 mod infoschema;
@@ -327,13 +329,15 @@ pub async fn connect(cfg: &ConnectionConfig, password: Option<&str>) -> anyhow::
 }
 
 /// Several dependencies enable different rustls crypto backends; pick one
-/// process-wide so none of them panic.
+/// process-wide so none of them panic: DataBug's (aws-lc-rs, post-quantum
+/// key exchange first; see tls.rs), so drivers that build their own TLS
+/// config (MySQL, SQL Server, MongoDB) use it too.
 fn init_crypto() {
-    #[cfg(any(feature = "postgres", feature = "mysql", feature = "cassandra", feature = "couchdb", feature = "influxdb", feature = "redis"))]
+    #[cfg(feature = "tls")]
     {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
-            let _ = rustls::crypto::ring::default_provider().install_default();
+            let _ = Arc::unwrap_or_clone(crate::tls::provider()).install_default();
         });
     }
 }

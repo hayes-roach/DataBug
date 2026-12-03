@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-03
+
 ### Added
 
 - SQL Server: *New assembly…* in a schema's right-click menu and on the Assemblies folder, asking for the name, owner, permission set (Safe, External access, Unrestricted) and the .dll's path

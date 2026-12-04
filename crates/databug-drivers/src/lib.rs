@@ -428,7 +428,7 @@ pub(crate) fn truthy(v: Option<&str>) -> bool {
 /// `schema, table, kind, column, type, nullable, default, is_pk`
 /// where kind is `TABLE`, `VIEW` or `MATVIEW`.
 pub(crate) fn build_catalog(rows: Vec<Vec<Option<String>>>, default_schema: String, extra_schemas: Vec<String>, extras: Extras) -> Catalog {
-    let mut cat = Catalog { default_schema, introspected_at: now_secs(), schemas: Vec::new() };
+    let mut cat = Catalog { vocabulary: None, default_schema, introspected_at: now_secs(), schemas: Vec::new() };
     fn schema_idx(cat: &mut Catalog, name: &str) -> usize {
         match cat.schemas.iter().position(|s| s.name == name) {
             Some(i) => i,

@@ -64,6 +64,16 @@ pub const KEYWORDS: &[&str] = &[
     "WITH",
 ];
 
+/// The length of a ClickHouse query parameter `{name:Type}` at `i`.
+fn query_param(src: &str, i: usize) -> Option<usize> {
+    let rest = &src[i..];
+    let end = rest.find('}')?;
+    let inner = &rest[1..end];
+    let (name, ty) = inner.split_once(':')?;
+    let ok = !name.trim().is_empty() && name.trim().chars().all(|c| c.is_alphanumeric() || c == '_') && !ty.trim().is_empty() && !inner.contains('\n');
+    ok.then_some(end + 1)
+}
+
 pub fn is_keyword(word: &str) -> bool {
     if word.len() > 17 {
         return false;
@@ -105,7 +115,12 @@ pub fn tokenize(src: &str, dialect: Dialect) -> Vec<Token> {
                 i += char_at(i).len_utf8();
             }
             kind = TokKind::Whitespace;
-        } else if (c == '-' && next == '-') || (c == '#' && matches!(dialect, Dialect::MySql | Dialect::Redis)) || (c == '/' && next == '/' && matches!(dialect, Dialect::Mongo | Dialect::Redis)) {
+        } else if (c == '-' && next == '-')
+            || (c == '#' && matches!(dialect, Dialect::MySql | Dialect::Redis))
+            || (c == '/' && next == '/' && matches!(dialect, Dialect::Mongo | Dialect::Redis | Dialect::ClickHouse))
+            // ClickHouse: `# ` and `#!` start a comment
+            || (c == '#' && dialect == Dialect::ClickHouse && (next == ' ' || next == '!' || next == '\0' || next == '\n'))
+        {
             while i < n && bytes[i] != b'\n' {
                 i += 1;
             }
@@ -118,7 +133,7 @@ pub fn tokenize(src: &str, dialect: Dialect) -> Vec<Token> {
             i = (i + 2).min(n);
             kind = TokKind::Comment;
         } else if c == '\'' || (c == '"' && matches!(dialect, Dialect::MySql | Dialect::Mongo | Dialect::Redis)) {
-            i = scan_quoted(bytes, i, c as u8, matches!(dialect, Dialect::MySql | Dialect::Mongo | Dialect::Redis));
+            i = scan_quoted(bytes, i, c as u8, matches!(dialect, Dialect::MySql | Dialect::Mongo | Dialect::Redis | Dialect::ClickHouse));
             kind = TokKind::String;
         } else if dialect == Dialect::Redis && !c.is_whitespace() {
             // a Redis argument runs to the next space: `user:1`, `-1`, `+inf`
@@ -135,7 +150,7 @@ pub fn tokenize(src: &str, dialect: Dialect) -> Vec<Token> {
             } else {
                 TokKind::Ident
             };
-        } else if (c == 'E' || c == 'e' || c == 'N' || c == 'n') && next == '\'' {
+        } else if (c == 'E' || c == 'e' || c == 'N' || c == 'n') && next == '\'' && dialect != Dialect::ClickHouse {
             i = scan_quoted(bytes, i + 1, b'\'', c == 'E' || c == 'e');
             kind = TokKind::String;
         } else if c == '"' {
@@ -151,7 +166,7 @@ pub fn tokenize(src: &str, dialect: Dialect) -> Vec<Token> {
             }
             i = (i + 1).min(n);
             kind = TokKind::QuotedIdent;
-        } else if c == '$' && dialect == Dialect::Postgres && (next == '$' || is_ident_start(next)) && dollar_tag(src, i).is_some() {
+        } else if c == '$' && matches!(dialect, Dialect::Postgres | Dialect::ClickHouse) && (next == '$' || is_ident_start(next)) && dollar_tag(src, i).is_some() && (dialect == Dialect::Postgres || src[i + dollar_tag(src, i).unwrap()..].contains(&src[i..i + dollar_tag(src, i).unwrap()])) {
             let tag_len = dollar_tag(src, i).unwrap();
             let tag = &src[i..i + tag_len];
             i += tag_len;
@@ -169,10 +184,15 @@ pub fn tokenize(src: &str, dialect: Dialect) -> Vec<Token> {
                 i += 1;
             }
             kind = TokKind::Number;
+        } else if c == '{' && dialect == Dialect::ClickHouse && query_param(src, i).is_some() {
+            // a query parameter: {name:Type}
+            i += query_param(src, i).unwrap();
+            kind = TokKind::Param;
         } else if (c == '$' && next.is_ascii_digit())
-            || (c == ':' && is_ident_start(next) && dialect != Dialect::Mongo)
+            || (c == ':' && is_ident_start(next) && !matches!(dialect, Dialect::Mongo | Dialect::ClickHouse))
             || c == '@'
-            || (c == '?' && dialect != Dialect::Postgres)
+            // `?` is ClickHouse's ternary operator (a ? b : c)
+            || (c == '?' && !matches!(dialect, Dialect::Postgres | Dialect::ClickHouse))
         {
             i += c.len_utf8();
             while i < n && (is_ident_char(char_at(i)) || char_at(i) == '@') {
@@ -183,13 +203,15 @@ pub fn tokenize(src: &str, dialect: Dialect) -> Vec<Token> {
             while i < n && is_ident_char(char_at(i)) {
                 i += char_at(i).len_utf8();
             }
-            kind = if dialect != Dialect::Mongo && is_keyword(&src[start..i]) { TokKind::Keyword } else { TokKind::Ident };
+            let word = &src[start..i];
+            kind = if dialect != Dialect::Mongo && (is_keyword(word) || (dialect == Dialect::ClickHouse && crate::clickhouse::is_highlight_keyword(word))) { TokKind::Keyword } else { TokKind::Ident };
         } else if "(),;.[]{}".contains(c) {
             i += 1;
             kind = TokKind::Punct;
         } else if "+-*/%<>=!|&^~:?".contains(c) {
             i += 1;
-            while i < n && "<>=!|&:".contains(bytes[i] as char) && !(bytes[i] == b':' && dialect == Dialect::Mongo) {
+            // ClickHouse's regex operators: ~, !~, ~*, !~*
+            while i < n && ("<>=!|&:".contains(bytes[i] as char) || (dialect == Dialect::ClickHouse && (bytes[i] == b'~' || (bytes[i] == b'*' && bytes[i - 1] == b'~')))) && !(bytes[i] == b':' && dialect == Dialect::Mongo) {
                 i += 1;
             }
             kind = TokKind::Operator;

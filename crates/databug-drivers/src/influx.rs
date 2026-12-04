@@ -282,7 +282,7 @@ impl DbConnection for InfluxConn {
             }
         }
         tables.sort_by_cached_key(|t| t.name.to_lowercase());
-        Ok(Catalog { default_schema: schema.clone(), introspected_at: crate::now_secs(), schemas: vec![SchemaInfo { name: schema, tables, objects: vec![] }] })
+        Ok(Catalog { vocabulary: None, default_schema: schema.clone(), introspected_at: crate::now_secs(), schemas: vec![SchemaInfo { name: schema, tables, objects: vec![] }] })
     }
 
     async fn object_source(&mut self, _schema: &str, obj: &SourceRef) -> anyhow::Result<String> {

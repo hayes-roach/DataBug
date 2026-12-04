@@ -982,6 +982,33 @@ async fn clickhouse_end_to_end() {
     assert!(t.indexes.iter().any(|i| i.primary && i.columns == ["id", "created"]), "{:?}", t.indexes);
     assert!(t.indexes.iter().any(|i| i.name.starts_with("by_status")));
     assert_eq!(cat.find_table(Some("databug_store"), "shipped").unwrap().kind, ObjectKind::View);
+    // the server's own words for completion
+    let v = cat.vocabulary.as_deref().expect("vocabulary");
+    assert!(v.functions.iter().any(|f| f.name == "toStartOfDay" && f.detail.contains('(')));
+    assert!(v.aggregate_functions.iter().any(|f| f.name == "uniqExact"));
+    assert!(v.table_engines.iter().any(|e| e == "ReplacingMergeTree") && v.database_engines.iter().any(|e| e == "Atomic"));
+    assert!(v.keywords.iter().any(|k| k == "PREWHERE") && v.types.iter().any(|t| t == "LowCardinality"));
+    assert!(v.formats.iter().any(|f| f == "Parquet") && v.settings.iter().any(|s| s.name == "max_threads") && v.combinators.iter().any(|c| c == "If"));
+    // the statements the result grid saves edits with
+    let c = run(&mut conn, "ALTER TABLE databug_store.orders UPDATE note = 'edited', status = 'pending' WHERE id = 1 AND status = 'shipped' AND note = 'gift' SETTINGS mutations_sync = 2", 10).await.unwrap();
+    assert_eq!(c.affected, Some(0));
+    let c = run(&mut conn, "SELECT note, status FROM orders WHERE id = 1", 10).await.unwrap();
+    assert_eq!((c.rows.cell(0, 0), c.rows.cell(0, 1)), (Some("edited"), Some("pending")));
+    run(&mut conn, "DELETE FROM databug_store.orders WHERE id = 2 AND status = 'returned' AND note IS NULL", 10).await.unwrap();
+    let c = run(&mut conn, "SELECT count() FROM orders", 10).await.unwrap();
+    assert_eq!(c.rows.cell(0, 0), Some("499"));
+    let err = run(&mut conn, "ALTER TABLE orders UPDATE id = 9 WHERE id = 3 SETTINGS mutations_sync = 2", 10).await.err().unwrap().to_string();
+    assert!(err.contains("CANNOT_UPDATE_COLUMN"), "{err}");
+    // a table from the table editor
+    let mut t = databug_core::TableInfo::new("created_here", ObjectKind::Table);
+    for (n, ty, null, pk) in [("id", "UInt32", false, true), ("label", "String", true, false)] {
+        t.columns.push(databug_core::ColumnInfo { name: n.into(), data_type: ty.into(), nullable: null, primary_key: pk, default: None });
+    }
+    for s in databug_sql::ddl::create_table(Dialect::ClickHouse, "databug_store", &t) {
+        run(&mut conn, &s.sql, 10).await.unwrap();
+    }
+    let c = run(&mut conn, "SELECT type FROM system.columns WHERE database = 'databug_store' AND table = 'created_here' ORDER BY position", 10).await.unwrap();
+    assert_eq!((c.rows.cell(0, 0), c.rows.cell(1, 0)), (Some("UInt32"), Some("Nullable(String)")));
     assert!(cat.schema("system").is_none());
     let (dbs, current) = conn.list_databases().await.unwrap();
     assert!(dbs.contains(&"databug_store".to_string()) && !dbs.contains(&"system".to_string()));
@@ -1000,6 +1027,10 @@ async fn clickhouse_end_to_end() {
     run(&mut conn, "DROP DATABASE databug_store", 10).await.unwrap();
     let err = connect(&cfg, Some("not-the-password")).await.err().unwrap().to_string();
     assert!(err.contains("AUTHENTICATION_FAILED") || err.contains("401"), "{err}");
+    // TLS against the plain HTTP port says to turn it off
+    cfg.ssl = databug_core::SslMode::Require;
+    let err = connect(&cfg, Some(&p[3])).await.err().unwrap().to_string();
+    assert!(err.contains("set SSL / TLS to Off"), "{err}");
 }
 
 /// `DATABUG_TEST_ORACLE=host:port:service:user:password` (needs the

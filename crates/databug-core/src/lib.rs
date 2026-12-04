@@ -6,7 +6,7 @@ pub mod config;
 pub mod plan;
 pub mod result;
 
-pub use catalog::{Catalog, ColumnInfo, DbObject, ForeignKey, IndexInfo, ObjectKind, SchemaInfo, TableInfo};
+pub use catalog::{Catalog, ColumnInfo, DbObject, ForeignKey, IndexInfo, ObjectKind, SchemaInfo, TableInfo, Vocabulary, Word};
 pub use config::{Capabilities, ConnectionConfig, DbCategory, DbKind, Dialect, MsAuth, SshAuth, SshTunnel, SslMode};
 pub use plan::{Plan, PlanNode};
 pub use result::{ColumnMeta, ResultSet};

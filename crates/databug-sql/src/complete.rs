@@ -63,7 +63,7 @@ fn dialect_functions(d: Dialect) -> &'static [&'static str] {
         Dialect::MySql => &["IFNULL", "GROUP_CONCAT", "DATE_FORMAT", "DATEDIFF", "JSON_EXTRACT", "CURDATE"],
         Dialect::MsSql => &["GETDATE", "ISNULL", "DATEADD", "DATEDIFF", "FORMAT", "STRING_AGG", "TRY_CAST", "SYSDATETIME"],
         Dialect::Sqlite => &["IFNULL", "GROUP_CONCAT", "DATE", "DATETIME", "STRFTIME", "JSON_EXTRACT"],
-        Dialect::Mongo | Dialect::Redis => &[],
+        Dialect::Mongo | Dialect::Redis | Dialect::ClickHouse => &[],
     }
 }
 
@@ -254,9 +254,19 @@ pub fn complete_in(src: &str, cursor: usize, catalog: Option<&Catalog>, others: 
     let prev_is_clause_kw = last.map(|t| t.kind == TokKind::Keyword).unwrap_or(false);
     let prev_is_comma = last.map(|t| t.is_punct(stmt, ",")).unwrap_or(false);
 
+    if dialect == Dialect::ClickHouse {
+        let vocab = catalog.and_then(|c| c.vocabulary.as_deref()).unwrap_or_else(|| crate::clickhouse::builtin());
+        if let Some(done) = clickhouse_words(&mut b, stmt, &before, clause.as_deref(), vocab) {
+            if done {
+                return finish(b, stmt_start + word_start..stmt_start + word_end, prefix);
+            }
+        }
+    }
+
     if before.is_empty() {
-        for (i, kw) in STATEMENT_STARTERS.iter().enumerate() {
-            b.add(*kw, *kw, "statement", ItemKind::Keyword, 20 - i as i32);
+        let starters: &[&str] = if dialect == Dialect::ClickHouse { crate::clickhouse::STATEMENTS } else { STATEMENT_STARTERS };
+        for (i, kw) in starters.iter().enumerate() {
+            b.add(*kw, *kw, "statement", ItemKind::Keyword, 20 - (i as i32).min(40));
         }
         match dialect {
             Dialect::MsSql => b.add("EXEC", "EXEC ", "run a procedure", ItemKind::Keyword, 5),
@@ -304,6 +314,13 @@ pub fn complete_in(src: &str, cursor: usize, catalog: Option<&Catalog>, others: 
                 b.add(&s.name, quote(&s.name), "schema", ItemKind::Schema, 0);
             }
         }
+        if dialect == Dialect::ClickHouse && clause.as_deref() != Some("INTO") {
+            // table functions: FROM numbers(10), FROM s3(…)
+            let vocab = catalog.and_then(|c| c.vocabulary.as_deref()).unwrap_or_else(|| crate::clickhouse::builtin());
+            for f in &vocab.table_functions {
+                b.add(&f.name, format!("{}(", f.name), if f.detail.is_empty() { "table function".to_string() } else { f.detail.clone() }, ItemKind::Function, -5);
+            }
+        }
         return finish(b, stmt_start + word_start..stmt_start + word_end, prefix);
     }
 
@@ -335,6 +352,11 @@ pub fn complete_in(src: &str, cursor: usize, catalog: Option<&Catalog>, others: 
     if clause.as_deref() == Some("SELECT") && prefix.is_empty() {
         b.add("*", "*", "all columns", ItemKind::Operator, 10);
     }
+    if dialect == Dialect::ClickHouse {
+        let vocab = catalog.and_then(|c| c.vocabulary.as_deref()).unwrap_or_else(|| crate::clickhouse::builtin());
+        clickhouse_expression(&mut b, vocab);
+        return finish(b, stmt_start + word_start..stmt_start + word_end, prefix);
+    }
     for f in FUNCTIONS.iter().chain(dialect_functions(dialect)) {
         b.add(*f, format!("{f}("), "function", ItemKind::Function, 0);
     }
@@ -342,6 +364,88 @@ pub fn complete_in(src: &str, cursor: usize, catalog: Option<&Catalog>, others: 
         b.add(*kw, *kw, "keyword", ItemKind::Keyword, 0);
     }
     finish(b, stmt_start + word_start..stmt_start + word_end, prefix)
+}
+
+/// ClickHouse words for where the cursor is: statements at the start, then
+/// formats after FORMAT, engines after ENGINE =, settings after SETTINGS or
+/// SET, types where a column's type goes. `Some(true)` when that's all to
+/// offer, `Some(false)` when columns and functions still apply.
+fn clickhouse_words(b: &mut Builder<'_>, stmt: &str, before: &[Token], clause: Option<&str>, v: &databug_core::Vocabulary) -> Option<bool> {
+    let text = |t: &Token| t.text(stmt);
+    let last = before.last()?;
+    let prev = before.len().checked_sub(2).and_then(|i| before.get(i));
+    let first = before.first().map(|t| text(t).to_ascii_uppercase()).unwrap_or_default();
+    let second = before.get(1).map(|t| text(t).to_ascii_uppercase()).unwrap_or_default();
+    let last_up = text(last).to_ascii_uppercase();
+    // FORMAT <format>; also INSERT … FORMAT and SHOW … FORMAT
+    if last_up == "FORMAT" {
+        for f in &v.formats {
+            b.add(f, f.clone(), "format", ItemKind::Keyword, 50);
+        }
+        return Some(true);
+    }
+    // ENGINE = <engine>
+    let engine = last_up == "ENGINE" || (text(last) == "=" && prev.is_some_and(|p| text(p).eq_ignore_ascii_case("ENGINE")));
+    if engine {
+        let eq = if last_up == "ENGINE" { "= " } else { "" };
+        let database = first == "CREATE" && (second == "DATABASE" || before.iter().take(4).any(|t| text(t).eq_ignore_ascii_case("DATABASE")));
+        for e in if database { &v.database_engines } else { &v.table_engines } {
+            let paren = if database { "" } else { "(" };
+            b.add(e, format!("{eq}{e}{paren}"), if database { "database engine" } else { "table engine" }, ItemKind::Keyword, 50);
+        }
+        return Some(true);
+    }
+    // SETTINGS a = 1, <setting>; SET <setting>
+    let settings_clause = clause == Some("SETTINGS") || (first == "SET" && clause == Some("SET"));
+    if settings_clause && (last_up == "SETTINGS" || (last_up == "SET" && before.len() == 1) || text(last) == ",") {
+        for s in &v.settings {
+            b.add(&s.name, format!("{} = ", s.name), if s.detail.is_empty() { "setting".to_string() } else { s.detail.clone() }, ItemKind::Keyword, 50);
+        }
+        return Some(true);
+    }
+    // a type: after `::`, `CAST(x AS`, inside Nullable( / Array( …, or after a
+    // column name in CREATE TABLE ( … ) and ALTER TABLE … ADD/MODIFY COLUMN
+    let wrapping = text(last) == "(" && prev.is_some_and(|p| crate::clickhouse::wraps_types(text(p)));
+    let cast_as = last_up == "AS" && before.iter().rev().nth(2).is_some_and(|t| text(t) == "(") && before.iter().rev().nth(3).is_some_and(|t| text(t).eq_ignore_ascii_case("CAST"));
+    let ddl = first == "CREATE" || first == "ALTER";
+    let column_def = ddl && last.is_name() && prev.is_some_and(|p| text(p) == "(" || text(p) == "," || text(p).eq_ignore_ascii_case("COLUMN") || text(p).eq_ignore_ascii_case("EXISTS"));
+    if text(last) == "::" || wrapping || cast_as || column_def {
+        for t in &v.types {
+            let wraps = crate::clickhouse::wraps_types(t) || matches!(t.as_str(), "Decimal" | "DateTime64" | "FixedString" | "Enum8" | "Enum16" | "Time64");
+            b.add(t, if wraps { format!("{t}(") } else { t.clone() }, "type", ItemKind::Keyword, 60);
+        }
+        return Some(text(last) == "::" || wrapping || cast_as || column_def);
+    }
+    if before.is_empty() {
+        return None;
+    }
+    Some(false)
+}
+
+/// Functions, aggregate functions with their combinators (`sumIf`,
+/// `uniqArray`), and keywords, for an expression in ClickHouse.
+fn clickhouse_expression(b: &mut Builder<'_>, v: &databug_core::Vocabulary) {
+    let detail = |w: &databug_core::Word, kind: &str| if w.detail.is_empty() { kind.to_string() } else { w.detail.clone() };
+    for f in &v.functions {
+        b.add(&f.name, format!("{}(", f.name), detail(f, "function"), ItemKind::Function, 0);
+    }
+    for f in &v.aggregate_functions {
+        b.add(&f.name, format!("{}(", f.name), detail(f, "aggregate function"), ItemKind::Function, 5);
+    }
+    // an aggregate typed in full, then a combinator: sum → sumIf, sumArray, …
+    let p = b.prefix.to_string();
+    if let Some(agg) = v.aggregate_functions.iter().filter(|f| p.len() >= f.name.len().max(3) && p.starts_with(f.name.as_str())).max_by_key(|f| f.name.len()) {
+        for c in &v.combinators {
+            let name = format!("{}{c}", agg.name);
+            b.add(&name, format!("{name}("), format!("{} with -{c}", agg.name), ItemKind::Function, 20);
+        }
+    }
+    for kw in crate::clickhouse::CLAUSES {
+        b.add(*kw, *kw, "keyword", ItemKind::Keyword, 2);
+    }
+    for kw in &v.keywords {
+        b.add(kw, kw.clone(), "keyword", ItemKind::Keyword, -10);
+    }
 }
 
 fn add_columns(b: &mut Builder<'_>, t: &TableInfo, qualifier: Option<&str>, bonus: i32, quote: &dyn Fn(&str) -> String) {
@@ -619,8 +723,8 @@ mod tests {
         use databug_core::{ColumnInfo, SchemaInfo, TableInfo};
         let mut customers = TableInfo::new("customers", ObjectKind::Table);
         customers.columns.push(ColumnInfo { name: "email".into(), data_type: "nvarchar".into(), nullable: true, primary_key: false, default: None });
-        let here = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![TableInfo::new("orders", ObjectKind::Table)], objects: vec![] }] };
-        let crm = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![customers], objects: vec![] }, SchemaInfo { name: "audit".into(), tables: vec![], objects: vec![] }] };
+        let here = Catalog { vocabulary: None, default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![TableInfo::new("orders", ObjectKind::Table)], objects: vec![] }] };
+        let crm = Catalog { vocabulary: None, default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![customers], objects: vec![] }, SchemaInfo { name: "audit".into(), tables: vec![], objects: vec![] }] };
         let others = [("crm".to_string(), &crm)];
         let labels = |sql: &str| complete_in(sql, sql.len(), Some(&here), &others, Dialect::MsSql).items.into_iter().map(|i| i.label).collect::<Vec<_>>();
         assert_eq!(labels("SELECT * FROM crm."), vec!["dbo", "audit"]);
@@ -637,7 +741,7 @@ mod tests {
     }
 
     fn cat() -> Catalog {
-        Catalog {
+        Catalog { vocabulary: None,
             default_schema: "public".into(),
             introspected_at: 0,
             schemas: vec![
@@ -747,7 +851,7 @@ mod tests {
             }
             t
         };
-        Catalog { default_schema: "db0".into(), introspected_at: 0, schemas: vec![SchemaInfo { name: "db0".into(), tables: vec![key("user:1", "hash", &["name", "email"]), key("counter", "string", &[]), key("queue", "list", &[])], objects: vec![] }] }
+        Catalog { vocabulary: None, default_schema: "db0".into(), introspected_at: 0, schemas: vec![SchemaInfo { name: "db0".into(), tables: vec![key("user:1", "hash", &["name", "email"]), key("counter", "string", &[]), key("queue", "list", &[])], objects: vec![] }] }
     }
 
     #[test]

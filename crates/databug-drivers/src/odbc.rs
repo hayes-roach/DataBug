@@ -224,7 +224,7 @@ async fn spark_introspect(c: &mut OdbcConn) -> anyhow::Result<Catalog> {
         }
     }
     schemas.sort_by(|a, b| (a.name != default).cmp(&(b.name != default)).then(a.name.cmp(&b.name)));
-    Ok(Catalog { default_schema: default, introspected_at: crate::now_secs(), schemas })
+    Ok(Catalog { vocabulary: None, default_schema: default, introspected_at: crate::now_secs(), schemas })
 }
 
 #[async_trait]

@@ -6,6 +6,7 @@
 
 pub mod analyze;
 pub mod assembly;
+pub mod clickhouse;
 pub mod complete;
 pub mod ddl;
 pub mod diff;

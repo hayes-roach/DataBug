@@ -1261,7 +1261,7 @@ mod tests {
     #[test]
     fn an_unknown_name_turns_red_only_once_the_word_is_done() {
         use databug_core::{SchemaInfo, TableInfo};
-        let cat = Catalog { default_schema: "public".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "public".into(), tables: vec![TableInfo::new("orders", databug_core::ObjectKind::Table)], objects: vec![] }] };
+        let cat = Catalog { vocabulary: None, default_schema: "public".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "public".into(), tables: vec![TableInfo::new("orders", databug_core::ObjectKind::Table)], objects: vec![] }] };
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut ed = Editor::new(egui::Id::new("ed2"), String::new(), Dialect::Postgres);

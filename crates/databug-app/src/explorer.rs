@@ -1667,7 +1667,7 @@ mod tests {
         for i in 0..triggers {
             s.objects.push(DbObject { name: format!("trg_{i:05}"), kind: ObjectKind::Trigger, detail: String::new(), ident: String::new(), table: Some(format!("table_{:05}", i % tables.max(1))) });
         }
-        Catalog { default_schema: "public".into(), introspected_at: 1, schemas: vec![s] }
+        Catalog { vocabulary: None, default_schema: "public".into(), introspected_at: 1, schemas: vec![s] }
     }
 
     struct Harness {

@@ -165,7 +165,8 @@ impl DbKind {
             DbKind::Sqlite => Dialect::Sqlite,
             DbKind::MongoDb => Dialect::Mongo,
             DbKind::Oracle | DbKind::Db2 | DbKind::DuckDb | DbKind::Cassandra | DbKind::CockroachDb | DbKind::TimescaleDb | DbKind::QuestDb | DbKind::InfluxDb | DbKind::H2 => Dialect::Postgres,
-            DbKind::Spark | DbKind::ClickHouse => Dialect::MySql,
+            DbKind::Spark => Dialect::MySql,
+            DbKind::ClickHouse => Dialect::ClickHouse,
             DbKind::CouchDb => Dialect::Mongo,
             DbKind::Redis => Dialect::Redis,
         }
@@ -233,6 +234,9 @@ pub enum Dialect {
     Mongo,
     /// Redis commands, one per line, as typed in redis-cli.
     Redis,
+    /// ClickHouse SQL: backtick or double-quoted identifiers, single-quoted
+    /// strings with backslash escapes, case-sensitive function names.
+    ClickHouse,
 }
 
 impl Dialect {
@@ -249,7 +253,7 @@ impl Dialect {
             return name.to_string();
         }
         match self {
-            Dialect::MySql => format!("`{}`", name.replace('`', "``")),
+            Dialect::MySql | Dialect::ClickHouse => format!("`{}`", name.replace('`', "``")),
             Dialect::MsSql => format!("[{}]", name.replace(']', "]]")),
             _ => format!("\"{}\"", name.replace('"', "\"\"")),
         }
@@ -260,7 +264,7 @@ impl Dialect {
     pub fn quote_literal(self, value: &str) -> String {
         let escaped = value.replace('\'', "''");
         match self {
-            Dialect::MySql => format!("'{}'", escaped.replace('\\', "\\\\")),
+            Dialect::MySql | Dialect::ClickHouse => format!("'{}'", escaped.replace('\\', "\\\\")),
             Dialect::MsSql => format!("N'{escaped}'"),
             _ => format!("'{escaped}'"),
         }

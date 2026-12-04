@@ -242,7 +242,7 @@ impl DbConnection for CassConn {
         let default = if self.keyspace.is_empty() { schemas.first().map(|s| s.name.clone()).unwrap_or_default() } else { self.keyspace.clone() };
         // the default keyspace first, like the other drivers
         schemas.sort_by(|a, b| (a.name != default).cmp(&(b.name != default)).then(a.name.cmp(&b.name)));
-        Ok(Catalog { default_schema: default, introspected_at: crate::now_secs(), schemas })
+        Ok(Catalog { vocabulary: None, default_schema: default, introspected_at: crate::now_secs(), schemas })
     }
 
     async fn object_source(&mut self, schema: &str, obj: &SourceRef) -> anyhow::Result<String> {

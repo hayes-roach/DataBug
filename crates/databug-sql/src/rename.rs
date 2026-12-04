@@ -190,7 +190,7 @@ mod tests {
             t.columns = cols.iter().map(|c| ColumnInfo { name: c.to_string(), data_type: "int".into(), nullable: true, primary_key: *c == "id", default: None }).collect();
             t
         };
-        Catalog {
+        Catalog { vocabulary: None,
             default_schema: "public".into(),
             introspected_at: 0,
             schemas: vec![SchemaInfo { name: "public".into(), tables: vec![t("orders", &["id", "customer_id", "total"]), t("customers", &["id", "name"])], objects: vec![] }],

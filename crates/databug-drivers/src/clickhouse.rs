@@ -8,11 +8,27 @@
 use crate::http::check;
 use crate::{build_catalog, cell, collect, split_list, Batcher, Canceller, DbConnection, ExecOptions, Extras, Sink, SourceRef};
 use async_trait::async_trait;
-use databug_core::{Capabilities, Catalog, ColumnMeta, ConnectionConfig, Dialect, IndexInfo, ObjectKind, Plan, QueryEvent};
+use databug_core::{Capabilities, Catalog, ColumnMeta, ConnectionConfig, Dialect, IndexInfo, ObjectKind, Plan, QueryEvent, Vocabulary, Word};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 
 const FORMAT: &str = "JSONCompactEachRowWithNamesAndTypes";
+/// Where completion's words come from, list by list. `clickhouse_words.txt`
+/// in databug-sql (the built-in lists, used before these load and for any
+/// the server can't answer) is generated with the same queries.
+const FUNCTION_DETAIL: &str = "replaceRegexpAll(if(alias_to != '', concat('alias of ', alias_to), splitByChar('\\n', trimBoth(syntax))[1]), '[\\t\\r]', ' ')";
+const VOCABULARY: [(&str, &str); 10] = [
+    ("keywords", "SELECT keyword FROM system.keywords ORDER BY keyword"),
+    ("functions", "SELECT name, {detail} FROM system.functions WHERE NOT is_aggregate AND NOT startsWith(name, '_') ORDER BY name"),
+    ("aggregate_functions", "SELECT name, {detail} FROM system.functions WHERE is_aggregate AND NOT startsWith(name, '_') ORDER BY name"),
+    ("table_functions", "SELECT name FROM system.table_functions ORDER BY name"),
+    ("combinators", "SELECT name FROM system.aggregate_function_combinators ORDER BY name"),
+    ("types", "SELECT name FROM system.data_type_families WHERE NOT startsWith(name, '_') ORDER BY name"),
+    ("table_engines", "SELECT name FROM system.table_engines ORDER BY name"),
+    ("database_engines", "SELECT name FROM system.database_engines ORDER BY name"),
+    ("formats", "SELECT name FROM system.formats ORDER BY name"),
+    ("settings", "SELECT name FROM system.settings WHERE NOT is_obsolete ORDER BY name"),
+];
 const SYSTEM_DBS: &str = "('system','INFORMATION_SCHEMA','information_schema')";
 
 pub struct ClickHouseConn {
@@ -85,6 +101,31 @@ fn kill_request(http: &reqwest::Client, base: &str, user: &str, secret: &str, qu
     http.post(format!("{base}/")).header("X-ClickHouse-User", user).header("X-ClickHouse-Key", secret).body(format!("KILL QUERY WHERE query_id = {} {mode}", Dialect::MySql.quote_literal(query_id)))
 }
 
+/// Why the first request failed, with the cause reqwest keeps underneath
+/// ("error sending request" alone says nothing), and a hint when TLS was
+/// tried against a server that doesn't use it.
+fn unreachable(base: &str, e: &reqwest::Error) -> anyhow::Error {
+    let mut causes: Vec<String> = Vec::new();
+    let mut src: Option<&dyn std::error::Error> = std::error::Error::source(e);
+    while let Some(s) = src {
+        let t = s.to_string();
+        if !causes.iter().any(|c| c.contains(&t)) {
+            causes.push(t);
+        }
+        src = s.source();
+    }
+    let cause = causes.last().cloned().unwrap_or_else(|| e.to_string());
+    let tls = base.starts_with("https://") && !e.is_timeout() && causes.iter().any(|c| {
+        let c = c.to_ascii_lowercase();
+        c.contains("tls") || c.contains("ssl") || c.contains("certificate") || c.contains("handshake") || c.contains("corrupt message") || c.contains("eof")
+    });
+    if tls {
+        anyhow::anyhow!("Couldn't connect to ClickHouse at {base} over TLS ({cause}). This port may not use TLS: set SSL / TLS to Off (port 8123), or use the TLS port (8443).")
+    } else {
+        anyhow::anyhow!("Couldn't reach ClickHouse at {base}: {cause}")
+    }
+}
+
 fn session_id() -> String {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     format!("databug-{}-{nanos:x}", std::process::id())
@@ -105,7 +146,7 @@ impl ClickHouseConn {
         };
         // One signed-in request, with no settings, since a read-only profile
         // refuses them; it also checks the database exists.
-        let resp = check(conn.post("SELECT getSetting('readonly') FORMAT TabSeparated", &[]).send().await.map_err(|e| anyhow::anyhow!("Couldn't reach ClickHouse at {}: {e}", conn.base))?)
+        let resp = check(conn.post("SELECT getSetting('readonly') FORMAT TabSeparated", &[]).send().await.map_err(|e| unreachable(&conn.base, &e))?)
             .await
             .map_err(|e| anyhow::anyhow!(tidy(e.to_string())))?;
         let readonly = resp.text().await?.trim().to_string();
@@ -266,6 +307,44 @@ impl ClickHouseConn {
         kill_request(&self.http, &self.base, &self.user, &self.secret, query_id, mode)
     }
 
+    /// The server's keywords, functions, types, engines, formats and
+    /// settings; a list the server can't give (an older version without
+    /// that system table or column) is the built-in one.
+    async fn vocabulary(&mut self) -> Vocabulary {
+        let builtin = databug_sql::clickhouse::builtin();
+        let mut v = Vocabulary::default();
+        for (list, sql) in VOCABULARY {
+            let sql = sql.replace("{detail}", FUNCTION_DETAIL);
+            let rows = collect(self, &sql).await.ok().filter(|r| !r.is_empty());
+            let names = |rows: &Vec<Vec<Option<String>>>| rows.iter().map(|r| cell(r, 0)).collect::<Vec<_>>();
+            let words = |rows: &Vec<Vec<Option<String>>>| rows.iter().map(|r| Word { name: cell(r, 0), detail: cell(r, 1) }).collect::<Vec<_>>();
+            match (list, rows) {
+                ("keywords", Some(r)) => v.keywords = names(&r),
+                ("functions", Some(r)) => v.functions = words(&r),
+                ("aggregate_functions", Some(r)) => v.aggregate_functions = words(&r),
+                ("table_functions", Some(r)) => v.table_functions = words(&r),
+                ("combinators", Some(r)) => v.combinators = names(&r),
+                ("types", Some(r)) => v.types = names(&r),
+                ("table_engines", Some(r)) => v.table_engines = names(&r),
+                ("database_engines", Some(r)) => v.database_engines = names(&r),
+                ("formats", Some(r)) => v.formats = names(&r),
+                ("settings", Some(r)) => v.settings = words(&r),
+                ("keywords", None) => v.keywords = builtin.keywords.clone(),
+                ("functions", None) => v.functions = builtin.functions.clone(),
+                ("aggregate_functions", None) => v.aggregate_functions = builtin.aggregate_functions.clone(),
+                ("table_functions", None) => v.table_functions = builtin.table_functions.clone(),
+                ("combinators", None) => v.combinators = builtin.combinators.clone(),
+                ("types", None) => v.types = builtin.types.clone(),
+                ("table_engines", None) => v.table_engines = builtin.table_engines.clone(),
+                ("database_engines", None) => v.database_engines = builtin.database_engines.clone(),
+                ("formats", None) => v.formats = builtin.formats.clone(),
+                ("settings", None) => v.settings = builtin.settings.clone(),
+                _ => {}
+            }
+        }
+        v
+    }
+
     fn quote(s: &str) -> String {
         Dialect::MySql.quote_literal(s)
     }
@@ -337,7 +416,9 @@ impl DbConnection for ClickHouseConn {
             extras.indexes.push((cell(&r, 0), cell(&r, 1), IndexInfo { name: format!("{} ({})", cell(&r, 2), cell(&r, 3)), columns: split_list(r[4].as_ref()), unique: false, primary: false }));
         }
         let default = if self.database.is_empty() { "default".to_string() } else { self.database.clone() };
-        Ok(build_catalog(rows, default, schemas.iter().map(|r| cell(r, 0)).collect(), extras))
+        let mut cat = build_catalog(rows, default, schemas.iter().map(|r| cell(r, 0)).collect(), extras);
+        cat.vocabulary = Some(Box::new(self.vocabulary().await));
+        Ok(cat)
     }
 
     async fn object_source(&mut self, schema: &str, obj: &SourceRef) -> anyhow::Result<String> {

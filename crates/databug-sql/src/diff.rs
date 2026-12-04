@@ -295,7 +295,7 @@ mod tests {
     }
 
     fn cat(tables: Vec<TableInfo>, objects: Vec<DbObject>) -> Catalog {
-        Catalog { schemas: vec![SchemaInfo { name: "public".into(), tables, objects }], default_schema: "public".into(), introspected_at: 0 }
+        Catalog { vocabulary: None, schemas: vec![SchemaInfo { name: "public".into(), tables, objects }], default_schema: "public".into(), introspected_at: 0 }
     }
 
     #[test]

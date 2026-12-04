@@ -1437,6 +1437,9 @@ impl DataBugApp {
                 let tab = &mut self.tabs[ti];
                 let d = tab.editor.dialect;
                 let couch = cfg.as_ref().is_some_and(|c| c.kind == databug_core::DbKind::CouchDb);
+                // ClickHouse's primary key doesn't identify a row (it's a sort key,
+                // and duplicates are allowed), so its grids aren't editable
+                let row_keys = !cfg.as_ref().is_some_and(|c| c.kind == databug_core::DbKind::ClickHouse);
                 match ev {
                     Ev::Connecting => tab.state = ConnState::Connecting,
                     Ev::Connected(caps) => {
@@ -1482,7 +1485,7 @@ impl DataBugApp {
                                     }
                                     view.docs = Some(dv);
                                 }
-                                if let (Some(src), Some(cat)) = (src, catalog) {
+                                if let (Some(src), Some(cat), true) = (src, catalog, row_keys) {
                                     if let Some(t) = cat.find_table(src.schema.as_deref(), &src.name) {
                                         let pk_cols: Vec<usize> = t.primary_key().iter().filter_map(|pk| view.columns.iter().position(|c| c.name.eq_ignore_ascii_case(&pk.name))).collect();
                                         if !pk_cols.is_empty() && pk_cols.len() == t.primary_key().len() && t.kind == ObjectKind::Table {
@@ -3922,7 +3925,9 @@ impl DataBugApp {
                     }
                     let (l, c) = t.editor.line_col();
                     ui.label(small(format!("Ln {l}, Col {c}"), p.muted));
+                    let clickhouse = self.conn(&t.conn_id).is_some_and(|c| c.kind == DbKind::ClickHouse);
                     ui.label(small(match t.editor.dialect {
+                        _ if clickhouse => "ClickHouse SQL",
                         Dialect::Postgres => "PostgreSQL",
                         Dialect::MySql => "MySQL",
                         Dialect::MsSql => "T-SQL",
@@ -4266,9 +4271,12 @@ impl DataBugApp {
                 plan.wait_frames = 0;
                 // `couch…` scenes: the first connection is a CouchDB server with a
                 // `store` database (see the scene list in docs/development.md)
-                let couch = plan.scene.starts_with("couch") || plan.scene.starts_with("redis");
+                // `clickhouse`: the first connection is a ClickHouse server with a `store` database
+                let couch = plan.scene.starts_with("couch") || plan.scene.starts_with("redis") || plan.scene == "clickhouse";
                 let couch_sql = if plan.scene.starts_with("redis") {
                     "# the top players, a user and the newest orders\nZREVRANGE leaderboard 0 4 WITHSCORES"
+                } else if plan.scene == "clickhouse" {
+                    "-- revenue by day and status\nSELECT toDate(created) AS day, status, count() AS orders, sum(total) AS revenue\nFROM store.orders\nGROUP BY day, status\nORDER BY day DESC, revenue DESC\nLIMIT 100;"
                 } else {
                     "// photos and products\ndb.store.find({type: {$in: [\"photo\", \"product\"]}})"
                 };
@@ -4410,6 +4418,14 @@ impl DataBugApp {
                                 t.editor.cursor = 40;
                             }
                             self.request_run(false, Some(true), ctx);
+                        }
+                        "clickhouse" => {
+                            let id = self.tabs[self.active].conn_id.clone();
+                            self.explorer.open_key(format!("c:{id}"));
+                            self.explorer.open_key(format!("s:{id}:store"));
+                            self.explorer.open_key(format!("g:{id}:store:Table"));
+                            self.explorer.open_key(format!("g:{id}:store:View"));
+                            self.explorer.open_key(format!("t:{id}:store:orders"));
                         }
                         "redis" => {
                             // keep the console's Redis commands (step 2 adds a line and completes it)

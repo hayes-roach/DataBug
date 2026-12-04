@@ -78,7 +78,7 @@ Or grab the `.dmg`, setup `.exe` or `.tar.gz` from the [latest release](https://
 | Key-value | Redis |
 | Wide-column | Cassandra |
 | Time series | TimescaleDB · QuestDB · InfluxDB |
-| Analytical | DuckDB |
+| Analytical | DuckDB · ClickHouse |
 | Distributed | CockroachDB · Spark SQL |
 
 Drivers, what's tested against live servers, and each query console's language are in [docs/databases.md](docs/databases.md).

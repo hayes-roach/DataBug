@@ -183,6 +183,8 @@ impl ConnDialog {
                                         "only for InfluxDB 1.x; leave empty to use a token"
                                     } else if matches!(kind, DbKind::Cassandra | DbKind::CouchDb) {
                                         "optional"
+                                    } else if kind == DbKind::ClickHouse {
+                                        "default"
                                     } else if kind == DbKind::Redis {
                                         "optional; an ACL user (Redis 6+), or leave empty for default"
                                     } else {
@@ -476,8 +478,8 @@ impl ConnDialog {
         match self.cfg.kind {
             DbKind::Sqlite if self.cfg.path.trim().is_empty() => Some("Choose a database file".into()),
             DbKind::DuckDb if self.cfg.path.trim().is_empty() => Some("Choose a database file, or enter :memory:".into()),
-            DbKind::CouchDb | DbKind::InfluxDb if !self.cfg.uri.trim().is_empty() && !self.cfg.uri.starts_with("http://") && !self.cfg.uri.starts_with("https://") => Some("The URI should start with http:// or https://".into()),
-            DbKind::CouchDb | DbKind::InfluxDb if self.cfg.uri.contains('@') => Some("Put the user and password in their fields, not the URI, so they stay out of the config file".into()),
+            DbKind::CouchDb | DbKind::InfluxDb | DbKind::ClickHouse if !self.cfg.uri.trim().is_empty() && !self.cfg.uri.starts_with("http://") && !self.cfg.uri.starts_with("https://") => Some("The URI should start with http:// or https://".into()),
+            DbKind::CouchDb | DbKind::InfluxDb | DbKind::ClickHouse if self.cfg.uri.contains('@') => Some("Put the user and password in their fields, not the URI, so they stay out of the config file".into()),
             DbKind::Oracle if self.cfg.uri.trim().is_empty() && self.cfg.database.trim().is_empty() => Some(if self.cfg.oracle_sid { "Enter the SID".into() } else { "Enter the service name".into() }),
             DbKind::Db2 if self.cfg.database.trim().is_empty() => Some("Enter the database name".into()),
             DbKind::Redis if !self.cfg.database.trim().trim_start_matches("db").is_empty() && self.cfg.database.trim().trim_start_matches("db").parse::<u32>().is_err() => Some("The database should be a number such as 0".into()),
@@ -487,7 +489,7 @@ impl ConnDialog {
                 Some("Put the password in the Password field, not the URI, so it stays out of the config file".into())
             }
             DbKind::Sqlite | DbKind::DuckDb | DbKind::MongoDb => None,
-            DbKind::CouchDb | DbKind::InfluxDb | DbKind::Oracle if !self.cfg.uri.trim().is_empty() => None,
+            DbKind::CouchDb | DbKind::InfluxDb | DbKind::ClickHouse | DbKind::Oracle if !self.cfg.uri.trim().is_empty() => None,
             _ if self.cfg.host.trim().is_empty() => Some("Enter a host".into()),
             DbKind::MsSql if self.cfg.ms_auth == MsAuth::WindowsCredentials && !self.cfg.user.contains('\\') && !self.cfg.user.contains('@') => {
                 Some("Enter the Windows account as DOMAIN\\user or user@example.com".into())
@@ -502,7 +504,7 @@ impl ConnDialog {
 /// Engines whose servers listen for either TLS or plain text: DataBug signs
 /// in once, so they offer Off / Require without Prefer.
 fn tls_on_or_off(kind: DbKind) -> bool {
-    matches!(kind, DbKind::Cassandra | DbKind::CouchDb | DbKind::InfluxDb | DbKind::Oracle | DbKind::Db2 | DbKind::Spark | DbKind::Redis)
+    matches!(kind, DbKind::Cassandra | DbKind::CouchDb | DbKind::InfluxDb | DbKind::ClickHouse | DbKind::Oracle | DbKind::Db2 | DbKind::Spark | DbKind::Redis)
 }
 
 /// Engines with an optional URI that replaces host and port, with its hint.
@@ -511,6 +513,7 @@ fn uri_hint(kind: DbKind) -> Option<&'static str> {
         DbKind::MongoDb => Some("mongodb+srv://cluster.example.net (optional)"),
         DbKind::CouchDb => Some("https://couch.example.com (optional)"),
         DbKind::InfluxDb => Some("https://influx.example.com (optional, e.g. InfluxDB Cloud)"),
+        DbKind::ClickHouse => Some("https://abc123.us-east-1.aws.clickhouse.cloud:8443 (optional)"),
         DbKind::Oracle => Some("store_high or (DESCRIPTION=…) (optional, replaces host and service)"),
         _ => None,
     }
@@ -530,7 +533,7 @@ fn database_field(kind: DbKind, sid: bool) -> (&'static str, &'static str) {
         DbKind::Cassandra => ("Keyspace", "optional"),
         DbKind::CouchDb => ("Database", "optional; lists every database you can see"),
         DbKind::InfluxDb => ("Bucket", "the bucket (or 1.x database) to query"),
-        DbKind::Spark => ("Database", "default"),
+        DbKind::Spark | DbKind::ClickHouse => ("Database", "default"),
         DbKind::H2 => ("Database path", "~/store, as the H2 server sees it"),
         DbKind::Redis => ("Database", "0 (Redis databases are numbered)"),
         _ => ("Database", ""),
@@ -547,6 +550,7 @@ fn engine_note(kind: DbKind) -> Option<&'static str> {
         DbKind::CouchDb => Some("Queries are Mango selectors in mongo-shell form: db.orders.find({status: \"open\"})."),
         DbKind::InfluxDb => Some("Runs InfluxQL, Flux (InfluxDB 2.x) and INSERT <line protocol>."),
         DbKind::Cassandra => Some("Runs CQL. Keyspaces appear as schemas."),
+        DbKind::ClickHouse => Some("Connects over HTTP (8123, or 8443 with SSL Require for ClickHouse Cloud). Databases appear as schemas."),
         DbKind::QuestDb => Some("Connects to QuestDB's PostgreSQL port (8812 by default)."),
         DbKind::Redis => Some("Runs Redis commands, one per line, as in redis-cli: HGETALL user:1"),
         _ => None,

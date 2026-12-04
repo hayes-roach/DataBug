@@ -912,6 +912,96 @@ async fn influxdb_end_to_end() {
     assert!(err.to_string().contains("401"), "{err}");
 }
 
+/// `DATABUG_TEST_CLICKHOUSE=host:port:user:password` (the HTTP port)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clickhouse_end_to_end() {
+    let Some(p) = env_parts("DATABUG_TEST_CLICKHOUSE") else { return };
+    let mut cfg = ConnectionConfig::new(DbKind::ClickHouse);
+    cfg.host = p[0].clone();
+    cfg.port = p[1].parse().unwrap();
+    cfg.user = p[2].clone();
+    cfg.ssl = databug_core::SslMode::Disable;
+    let mut conn = connect(&cfg, Some(&p[3])).await.unwrap();
+    run(&mut conn, "DROP DATABASE IF EXISTS databug_store", 10).await.unwrap();
+    let c = run(&mut conn, "CREATE DATABASE databug_store", 10).await.unwrap();
+    assert_eq!(c.affected, Some(0));
+    run(&mut conn, "USE databug_store;", 10).await.unwrap();
+    run(
+        &mut conn,
+        "CREATE TABLE orders (id UInt32, status LowCardinality(String), total Decimal(12, 2), note Nullable(String), tags Array(String), created DateTime DEFAULT now(), INDEX by_status status TYPE set(10) GRANULARITY 4) \
+         ENGINE = MergeTree ORDER BY (id, created)",
+        10,
+    )
+    .await
+    .unwrap();
+    let c = run(&mut conn, "INSERT INTO orders (id, status, total, note, tags) SELECT number, ['pending', 'shipped', 'returned'][number % 3 + 1], number + 0.5, if(number % 2 = 0, NULL, 'gift'), ['a', 'b'] FROM numbers(500)", 10).await.unwrap();
+    assert_eq!(c.affected, Some(500));
+    // USE carried over to the next statement
+    let c = run(&mut conn, "SELECT id, status, total, note, tags, nan FROM orders ORDER BY id LIMIT 3", 100).await.unwrap();
+    assert_eq!(c.columns, vec!["id", "status", "total", "note", "tags", "nan"]);
+    assert_eq!(c.types[3], "Nullable(String)");
+    assert_eq!(c.rows.cell(0, 2), Some("0.5"));
+    assert_eq!(c.rows.cell(0, 3), None);
+    assert_eq!(c.rows.cell(1, 3), Some("gift"));
+    assert_eq!(c.rows.cell(0, 4), Some(r#"["a","b"]"#));
+    assert_eq!(c.rows.cell(0, 5), Some("nan"));
+    // the row limit stops the read
+    let c = run(&mut conn, "SELECT number FROM system.numbers", 100).await.unwrap();
+    assert_eq!(c.rows.rows(), 100);
+    assert!(c.truncated);
+    let c = run(&mut conn, "SELECT count() FROM orders WHERE id > 1000", 100).await.unwrap();
+    assert_eq!(c.rows.cell(0, 0), Some("0"));
+    let c = run(&mut conn, "SELECT * FROM orders WHERE id > 1000", 100).await.unwrap();
+    assert_eq!(c.rows.rows(), 0);
+    assert_eq!(c.columns.len(), 6);
+    // SET lasts for the session
+    run(&mut conn, "SET max_threads = 3", 10).await.unwrap();
+    let c = run(&mut conn, "SELECT getSetting('max_threads')", 10).await.unwrap();
+    assert_eq!(c.rows.cell(0, 0), Some("3"));
+    // a statement's own FORMAT comes back as text
+    let c = run(&mut conn, "SELECT id, status FROM orders ORDER BY id LIMIT 2 FORMAT CSV", 10).await.unwrap();
+    assert_eq!(c.columns, vec!["result"]);
+    assert_eq!(c.rows.cell(1, 0), Some("1,\"shipped\""));
+    let err = run(&mut conn, "SELECT * FROM no_such_table", 10).await.err().unwrap().to_string();
+    assert!(err.contains("UNKNOWN_TABLE") && !err.contains("(version"), "{err}");
+    // an error after rows have streamed
+    let err = run(&mut conn, "SELECT throwIf(number = 300000, 'stop here') FROM numbers(400000) SETTINGS max_block_size = 1000", usize::MAX).await.err().unwrap().to_string();
+    assert!(err.contains("stop here"), "{err}");
+    run(&mut conn, "CREATE VIEW shipped AS SELECT id, total FROM orders WHERE status = 'shipped'", 10).await.unwrap();
+    let src = conn.object_source("databug_store", &SourceRef { name: "shipped".into(), kind: ObjectKind::View, ident: String::new(), table: None, detail: String::new() }).await.unwrap();
+    assert!(src.starts_with("CREATE OR REPLACE VIEW databug_store.shipped"), "{src}");
+    run(&mut conn, &src, 10).await.unwrap();
+    let cat = conn.introspect().await.unwrap();
+    assert_eq!(cat.default_schema, "databug_store");
+    let t = cat.find_table(Some("databug_store"), "orders").unwrap();
+    assert!(t.column("id").unwrap().primary_key);
+    assert!(!t.column("status").unwrap().primary_key);
+    assert!(t.column("note").unwrap().nullable);
+    assert_eq!(t.column("total").unwrap().data_type, "Decimal(12, 2)");
+    assert_eq!(t.column("created").unwrap().default.as_deref(), Some("now()"));
+    assert!(t.indexes.iter().any(|i| i.primary && i.columns == ["id", "created"]), "{:?}", t.indexes);
+    assert!(t.indexes.iter().any(|i| i.name.starts_with("by_status")));
+    assert_eq!(cat.find_table(Some("databug_store"), "shipped").unwrap().kind, ObjectKind::View);
+    assert!(cat.schema("system").is_none());
+    let (dbs, current) = conn.list_databases().await.unwrap();
+    assert!(dbs.contains(&"databug_store".to_string()) && !dbs.contains(&"system".to_string()));
+    assert_eq!(current, "databug_store");
+    let plan = conn.explain("SELECT * FROM orders WHERE id = 7", false).await.unwrap();
+    assert!(plan.raw.contains("ReadFromMergeTree"), "{}", plan.raw);
+    // Cancel stops a long query on the server
+    let cancel = conn.canceller().unwrap();
+    let started = Instant::now();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        cancel();
+    });
+    let res = run(&mut conn, "SELECT count() FROM system.numbers WHERE sipHash64(number) = 1", 10).await;
+    assert!(res.is_err() && started.elapsed() < Duration::from_secs(10));
+    run(&mut conn, "DROP DATABASE databug_store", 10).await.unwrap();
+    let err = connect(&cfg, Some("not-the-password")).await.err().unwrap().to_string();
+    assert!(err.contains("AUTHENTICATION_FAILED") || err.contains("401"), "{err}");
+}
+
 /// `DATABUG_TEST_ORACLE=host:port:service:user:password` (needs the
 /// `oracle` feature and Oracle Instant Client). Not run in CI.
 #[cfg(feature = "oracle")]

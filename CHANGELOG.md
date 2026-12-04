@@ -6,6 +6,10 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- ClickHouse connections, over its HTTP interface (8123, or 8443 with TLS for ClickHouse Cloud): rows stream into the grid, Cancel and the row limit stop the query on the server, `SET` and `USE` last for the query console's session, and the explorer shows databases, tables, views, sort keys and skip indexes. ClickHouse appears under Analytical with its logo
+
 ## [0.26.0] - 2026-12-03
 
 ### Added

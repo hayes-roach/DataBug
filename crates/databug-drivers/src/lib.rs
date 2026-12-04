@@ -34,6 +34,8 @@ mod couch;
 mod couch_update;
 #[cfg(feature = "influxdb")]
 mod influx;
+#[cfg(feature = "clickhouse")]
+mod clickhouse;
 #[cfg(feature = "redis")]
 mod redis_conn;
 #[cfg(feature = "ssh")]
@@ -44,7 +46,7 @@ pub use ssh::set_known_hosts_file;
 mod oracle;
 #[cfg(any(feature = "db2", feature = "spark"))]
 mod odbc;
-#[cfg(any(feature = "couchdb", feature = "influxdb", feature = "duckdb"))]
+#[cfg(any(feature = "couchdb", feature = "influxdb", feature = "duckdb", feature = "clickhouse"))]
 mod http;
 #[cfg(feature = "tls")]
 mod tls;
@@ -238,6 +240,7 @@ pub fn available() -> Vec<DbKind> {
         (cfg!(feature = "oracle"), DbKind::Oracle),
         (cfg!(feature = "db2"), DbKind::Db2),
         (cfg!(feature = "duckdb"), DbKind::DuckDb),
+        (cfg!(feature = "clickhouse"), DbKind::ClickHouse),
         (cfg!(feature = "cassandra"), DbKind::Cassandra),
         (cfg!(feature = "couchdb"), DbKind::CouchDb),
         (cfg!(feature = "cockroachdb"), DbKind::CockroachDb),
@@ -310,6 +313,8 @@ pub async fn connect(cfg: &ConnectionConfig, password: Option<&str>) -> anyhow::
             DbKind::CouchDb => Ok(Box::new(couch::CouchConn::connect(cfg, pw).await?) as Box<dyn DbConnection>),
             #[cfg(feature = "influxdb")]
             DbKind::InfluxDb => Ok(Box::new(influx::InfluxConn::connect(cfg, pw).await?) as Box<dyn DbConnection>),
+            #[cfg(feature = "clickhouse")]
+            DbKind::ClickHouse => Ok(Box::new(clickhouse::ClickHouseConn::connect(cfg, pw).await?) as Box<dyn DbConnection>),
             #[cfg(feature = "redis")]
             DbKind::Redis => Ok(Box::new(redis_conn::RedisConn::connect(cfg, pw).await?) as Box<dyn DbConnection>),
             #[cfg(feature = "oracle")]

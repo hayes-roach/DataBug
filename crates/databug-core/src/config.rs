@@ -19,6 +19,7 @@ pub enum DbKind {
     Spark,
     H2,
     Redis,
+    ClickHouse,
 }
 
 /// What kind of database an engine is, for grouping engines in the UI.
@@ -55,7 +56,7 @@ impl DbCategory {
 }
 
 impl DbKind {
-    pub const ALL: [DbKind; 17] = [
+    pub const ALL: [DbKind; 18] = [
         DbKind::Postgres,
         DbKind::MySql,
         DbKind::MsSql,
@@ -65,6 +66,7 @@ impl DbKind {
         DbKind::Db2,
         DbKind::H2,
         DbKind::DuckDb,
+        DbKind::ClickHouse,
         DbKind::CouchDb,
         DbKind::Cassandra,
         DbKind::Redis,
@@ -94,6 +96,7 @@ impl DbKind {
             DbKind::Spark => "Spark SQL",
             DbKind::H2 => "H2",
             DbKind::Redis => "Redis",
+            DbKind::ClickHouse => "ClickHouse",
         }
     }
 
@@ -116,6 +119,7 @@ impl DbKind {
             DbKind::Spark => "SP",
             DbKind::H2 => "H2",
             DbKind::Redis => "RD",
+            DbKind::ClickHouse => "CH",
         }
     }
 
@@ -141,6 +145,8 @@ impl DbKind {
             // H2's PostgreSQL server mode (`-pg`)
             DbKind::H2 => 5435,
             DbKind::Redis => 6379,
+            // the HTTP interface (8443 with TLS, as on ClickHouse Cloud)
+            DbKind::ClickHouse => 8123,
         }
     }
 
@@ -148,7 +154,8 @@ impl DbKind {
     /// closest one for highlighting, completion and generated SQL: the
     /// PostgreSQL-compatible engines, Oracle, Db2, DuckDB, Cassandra (CQL)
     /// and InfluxDB (InfluxQL) quote identifiers with `"` like Postgres;
-    /// Spark SQL quotes with backticks like MySQL; CouchDB's Mango queries
+    /// Spark SQL and ClickHouse quote with backticks like MySQL (ClickHouse
+    /// strings take backslash escapes, as MySQL's do); CouchDB's Mango queries
     /// are written in the mongo-shell form.
     pub fn dialect(self) -> Dialect {
         match self {
@@ -158,7 +165,7 @@ impl DbKind {
             DbKind::Sqlite => Dialect::Sqlite,
             DbKind::MongoDb => Dialect::Mongo,
             DbKind::Oracle | DbKind::Db2 | DbKind::DuckDb | DbKind::Cassandra | DbKind::CockroachDb | DbKind::TimescaleDb | DbKind::QuestDb | DbKind::InfluxDb | DbKind::H2 => Dialect::Postgres,
-            DbKind::Spark => Dialect::MySql,
+            DbKind::Spark | DbKind::ClickHouse => Dialect::MySql,
             DbKind::CouchDb => Dialect::Mongo,
             DbKind::Redis => Dialect::Redis,
         }
@@ -167,7 +174,7 @@ impl DbKind {
     pub fn category(self) -> DbCategory {
         match self {
             DbKind::Postgres | DbKind::MySql | DbKind::MsSql | DbKind::Sqlite | DbKind::Oracle | DbKind::Db2 | DbKind::H2 => DbCategory::Relational,
-            DbKind::DuckDb => DbCategory::Analytical,
+            DbKind::DuckDb | DbKind::ClickHouse => DbCategory::Analytical,
             DbKind::MongoDb | DbKind::CouchDb => DbCategory::Document,
             DbKind::Cassandra => DbCategory::WideColumn,
             DbKind::Redis => DbCategory::KeyValue,
@@ -185,7 +192,7 @@ impl DbKind {
             DbKind::Postgres | DbKind::TimescaleDb | DbKind::CockroachDb => {
                 Some(if schema == "public" { "SET search_path TO public".to_string() } else { format!("SET search_path TO {q}, public") })
             }
-            DbKind::MySql | DbKind::Spark | DbKind::Cassandra => Some(format!("USE {q}")),
+            DbKind::MySql | DbKind::Spark | DbKind::Cassandra | DbKind::ClickHouse => Some(format!("USE {q}")),
             DbKind::Oracle => Some(format!("ALTER SESSION SET CURRENT_SCHEMA = {q}")),
             DbKind::Db2 | DbKind::H2 => Some(format!("SET SCHEMA {q}")),
             DbKind::DuckDb => Some(format!("SET schema = {}", Dialect::Postgres.quote_literal(schema))),
@@ -200,7 +207,7 @@ impl DbKind {
             DbKind::MongoDb => "test",
             DbKind::CockroachDb => "defaultdb",
             DbKind::QuestDb => "qdb",
-            DbKind::Spark => "default",
+            DbKind::Spark | DbKind::ClickHouse => "default",
             _ => "",
         }
     }
@@ -554,6 +561,7 @@ mod tests {
         assert_eq!(DbKind::DuckDb.category(), DbCategory::Analytical);
         assert_eq!(DbKind::Cassandra.category(), DbCategory::WideColumn);
         assert_eq!(DbKind::InfluxDb.category(), DbCategory::TimeSeries);
+        assert_eq!(DbKind::ClickHouse.category(), DbCategory::Analytical);
     }
 
     #[test]

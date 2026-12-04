@@ -34,6 +34,13 @@ pub struct Settings {
     pub row_limit: usize,
     pub explorer_width: f32,
     pub auto_complete: bool,
+    /// Type `'` and `"` directly when the keyboard layout makes those keys
+    /// dead (US-International, for example). On by default on Linux, where
+    /// the input method would compose or cancel the next key; with it on, the
+    /// next key is typed plainly, so dead-key accents need AltGr or another
+    /// dead key.
+    #[serde(default = "literal_quotes_default")]
+    pub literal_quotes: bool,
     /// Color overrides per theme: theme → (color key → RGB).
     pub custom_colors: BTreeMap<String, BTreeMap<String, [u8; 3]>>,
     /// Project shown in the explorer; `None` shows every connection.
@@ -82,6 +89,9 @@ impl Default for Settings {
             row_limit: 10_000,
             explorer_width: 270.0,
             auto_complete: true,
+            // Linux input methods compose the quote keys into accents or
+            // cancel both characters; Windows already prints both.
+            literal_quotes: cfg!(target_os = "linux"),
             custom_colors: BTreeMap::new(),
             current_project: None,
             check_updates: true,
@@ -362,6 +372,10 @@ fn keychain_write(id: &str, password: &str) -> bool {
 
 fn yes() -> bool {
     true
+}
+
+fn literal_quotes_default() -> bool {
+    cfg!(target_os = "linux")
 }
 
 fn one() -> f32 {

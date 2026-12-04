@@ -132,6 +132,16 @@ pub struct Editor {
     /// (text version, cursor) they were found for.
     usages: Vec<Range<usize>>,
     usages_key: (u64, usize),
+    /// Type `'` and `"` directly even when the layout makes those keys dead
+    /// (US-International, for example). The next key then uses its plain
+    /// character, so `'select'` stays ASCII.
+    literal_quotes: bool,
+    /// A quote key is down and hasn't produced text yet: on a dead-key layout
+    /// its release is what tells us it was a quote.
+    quote_down: Option<(Modifiers, bool)>,
+    /// A quote was inserted when a dead quote key was released; the next key
+    /// must use its plain character instead of the composed accent.
+    pending_quote: bool,
 }
 
 /// Right-click menu items the app carries out.
@@ -169,6 +179,72 @@ fn pos_of(g: &Galley, ci: usize) -> Rect {
     g.pos_from_cursor(&g.from_ccursor(CCursor::new(ci)))
 }
 
+/// The character a key would type on a plain US layout. Used right after a
+/// dead quote key, where the composed text would otherwise turn `'s` into
+/// `ś`: the quote is already literal, so the next key has to be literal too.
+fn plain_key(key: Key, modifiers: Modifiers) -> Option<char> {
+    let shift = modifiers.shift;
+    let lower = |c: char| if shift { c.to_ascii_uppercase() } else { c };
+    Some(match key {
+        Key::A => lower('a'),
+        Key::B => lower('b'),
+        Key::C => lower('c'),
+        Key::D => lower('d'),
+        Key::E => lower('e'),
+        Key::F => lower('f'),
+        Key::G => lower('g'),
+        Key::H => lower('h'),
+        Key::I => lower('i'),
+        Key::J => lower('j'),
+        Key::K => lower('k'),
+        Key::L => lower('l'),
+        Key::M => lower('m'),
+        Key::N => lower('n'),
+        Key::O => lower('o'),
+        Key::P => lower('p'),
+        Key::Q => lower('q'),
+        Key::R => lower('r'),
+        Key::S => lower('s'),
+        Key::T => lower('t'),
+        Key::U => lower('u'),
+        Key::V => lower('v'),
+        Key::W => lower('w'),
+        Key::X => lower('x'),
+        Key::Y => lower('y'),
+        Key::Z => lower('z'),
+        Key::Num0 => if shift { ')' } else { '0' },
+        Key::Num1 => if shift { '!' } else { '1' },
+        Key::Num2 => if shift { '@' } else { '2' },
+        Key::Num3 => if shift { '#' } else { '3' },
+        Key::Num4 => if shift { '$' } else { '4' },
+        Key::Num5 => if shift { '%' } else { '5' },
+        Key::Num6 => if shift { '^' } else { '6' },
+        Key::Num7 => if shift { '&' } else { '7' },
+        Key::Num8 => if shift { '*' } else { '8' },
+        Key::Num9 => if shift { '(' } else { '9' },
+        Key::Space => ' ',
+        Key::Minus => if shift { '_' } else { '-' },
+        Key::Equals => if shift { '+' } else { '=' },
+        Key::OpenBracket => if shift { '{' } else { '[' },
+        Key::CloseBracket => if shift { '}' } else { ']' },
+        Key::Backslash => if shift { '|' } else { '\\' },
+        Key::Semicolon => if shift { ':' } else { ';' },
+        Key::Quote => if shift { '"' } else { '\'' },
+        Key::Comma => if shift { '<' } else { ',' },
+        Key::Period => if shift { '>' } else { '.' },
+        Key::Slash => if shift { '?' } else { '/' },
+        Key::Backtick => if shift { '~' } else { '`' },
+        Key::Plus => '+',
+        Key::Pipe => '|',
+        Key::Colon => ':',
+        Key::Questionmark => '?',
+        Key::Exclamationmark => '!',
+        Key::OpenCurlyBracket => '{',
+        Key::CloseCurlyBracket => '}',
+        _ => return None,
+    })
+}
+
 impl Editor {
     pub fn new(id: egui::Id, text: String, dialect: Dialect) -> Self {
         Editor {
@@ -200,6 +276,19 @@ impl Editor {
             press_anchor: None,
             usages: Vec::new(),
             usages_key: (u64::MAX, usize::MAX),
+            literal_quotes: false,
+            quote_down: None,
+            pending_quote: false,
+        }
+    }
+
+    /// Settings → *Type quotes directly*: `'` and `"` are inserted even when
+    /// the keyboard layout turns them into dead keys.
+    pub fn set_literal_quotes(&mut self, on: bool) {
+        if self.literal_quotes != on {
+            self.literal_quotes = on;
+            self.quote_down = None;
+            self.pending_quote = false;
         }
     }
 
@@ -681,6 +770,102 @@ impl Editor {
         }
     }
 
+    /// With *Type quotes directly* on, make the quote keys literal on layouts
+    /// where they are dead keys (US-International and friends).
+    ///
+    /// A dead key sends a press and a release with no text in between, so the
+    /// release is the reliable sign that the key was dead. The quote is
+    /// inserted then, and the next key is rewritten to its plain US character:
+    /// otherwise the dead key would compose `'s` into `ś`, or cancel both
+    /// characters when there is no accented form. Typing accents still works
+    /// with the other dead keys, and with AltGr on layouts that provide it.
+    pub fn rewrite_quote_events(&mut self, events: &mut Vec<egui::Event>, focused: bool) {
+        if !self.literal_quotes || !focused {
+            self.quote_down = None;
+            self.pending_quote = false;
+            return;
+        }
+        let mut pending = self.pending_quote;
+        let mut quote_down = self.quote_down;
+        let old = std::mem::take(events);
+        let mut out = Vec::with_capacity(old.len() + 1);
+        let mut skip_text = false;
+        let mut k = 0;
+        while k < old.len() {
+            let event = &old[k];
+            if skip_text {
+                skip_text = false;
+                if matches!(event, egui::Event::Text(_)) {
+                    k += 1;
+                    continue;
+                }
+            }
+            match event {
+                egui::Event::Key { key, physical_key, pressed, modifiers, .. } if *key == Key::Quote || *physical_key == Some(Key::Quote) => {
+                    if *pressed {
+                        // A second quote while one is pending belongs to the
+                        // same dead-key sequence, so it must not re-arm the
+                        // rewrite for the key after it.
+                        let second = pending;
+                        pending = false;
+                        quote_down = Some((*modifiers, second));
+                    } else if let Some((mods, second)) = quote_down.take() {
+                        out.push(event.clone());
+                        out.push(egui::Event::Text(if mods.shift { "\"".into() } else { "'".into() }));
+                        pending = !second;
+                        k += 1;
+                        continue;
+                    }
+                    out.push(event.clone());
+                }
+                egui::Event::Text(t) if quote_down.is_some() => {
+                    if t == "'" || t == "\"" {
+                        // The layout sent text for the quote itself.
+                        quote_down = None;
+                        out.push(event.clone());
+                    } else if t == "´" || t == "¨" || t == "`" || t == "~" || t == "^" {
+                        // The quote key composed with itself; the release
+                        // inserts the literal quote instead.
+                    } else {
+                        quote_down = None;
+                        out.push(event.clone());
+                    }
+                }
+                egui::Event::Key { pressed: true, key, physical_key, modifiers, .. } if pending => {
+                    pending = false;
+                    let plain = if modifiers.ctrl || modifiers.command || modifiers.alt {
+                        None
+                    } else {
+                        plain_key(physical_key.unwrap_or(*key), *modifiers)
+                    };
+                    if let Some(mut ch) = plain {
+                        // Caps Lock isn't in the modifiers: take the case from
+                        // the composed text when there is one.
+                        if ch.is_ascii_alphabetic() {
+                            if let Some(egui::Event::Text(t)) = old.get(k + 1) {
+                                if t.chars().next().is_some_and(char::is_uppercase) {
+                                    ch = ch.to_ascii_uppercase();
+                                }
+                            }
+                        }
+                        out.push(event.clone());
+                        out.push(egui::Event::Text(ch.to_string()));
+                        if matches!(old.get(k + 1), Some(egui::Event::Text(_))) {
+                            skip_text = true;
+                        }
+                    } else {
+                        out.push(event.clone());
+                    }
+                }
+                _ => out.push(event.clone()),
+            }
+            k += 1;
+        }
+        *events = out;
+        self.pending_quote = pending;
+        self.quote_down = quote_down;
+    }
+
     /// Draw the editor. `catalog_gen` changes whenever the catalog is refreshed.
     /// `others`: the schemas of the connection's other databases, by name, for
     /// completing fully qualified names (`otherdb.dbo.customers`).
@@ -1121,6 +1306,12 @@ impl Editor {
         }
         self.draw_popup(ui, p, font_size);
         let _ = text_rect;
+        // With literal quotes on, the editor handles dead keys itself; keeping
+        // XIM/IME on would turn them into Commit("á") events with no key to
+        // rewrite. Other text fields still use the IME when they have focus.
+        if self.literal_quotes && has_focus {
+            ui.ctx().output_mut(|o| o.ime = None);
+        }
     }
 
     fn draw_popup(&mut self, ui: &mut egui::Ui, p: &Palette, font_size: f32) {
@@ -1205,8 +1396,9 @@ mod tests {
         frame_with(ctx, ed, events, None)
     }
 
-    fn frame_with(ctx: &egui::Context, ed: &mut Editor, events: Vec<egui::Event>, cat: Option<&Catalog>) -> bool {
+    fn frame_with(ctx: &egui::Context, ed: &mut Editor, mut events: Vec<egui::Event>, cat: Option<&Catalog>) -> bool {
         let p = crate::theme::palette(crate::theme::ThemeKind::Dark, &Default::default());
+        ed.rewrite_quote_events(&mut events, true);
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 500.0))), events, ..Default::default() };
         let mut clicked = false;
         let _ = ctx.run(input, |ctx| {
@@ -1293,5 +1485,82 @@ mod tests {
         frame_with(&ctx, &mut ed, vec![egui::Event::Key { key: egui::Key::ArrowLeft, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }], Some(&cat));
         frame_with(&ctx, &mut ed, vec![], Some(&cat));
         assert_eq!(errors(&ed), 1, "not marked after moving the cursor");
+    }
+
+    /// A key event as egui-winit makes it for a dead quote key: the logical
+    /// key is `Quote` and there is no `Text` event after the press.
+    fn quote_key(pressed: bool, modifiers: Modifiers) -> egui::Event {
+        egui::Event::Key { key: Key::Quote, physical_key: Some(Key::Quote), pressed, repeat: false, modifiers }
+    }
+
+    fn key(key: Key, physical: Key, pressed: bool, modifiers: Modifiers) -> egui::Event {
+        egui::Event::Key { key, physical_key: Some(physical), pressed, repeat: false, modifiers }
+    }
+
+    fn editor_with_focus(id: &str) -> (egui::Context, Editor) {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut ed = Editor::new(egui::Id::new(id), String::new(), Dialect::Postgres);
+        for _ in 0..3 {
+            frame(&ctx, &mut ed, vec![]);
+        }
+        (ctx, ed)
+    }
+
+    #[test]
+    fn literal_quotes_keep_dead_key_quotes_plain() {
+        let (ctx, mut ed) = editor_with_focus("literal-quotes");
+        ed.set_literal_quotes(true);
+        // ' pressed on a dead-key layout: press and release, no text
+        frame(&ctx, &mut ed, vec![quote_key(true, Modifiers::NONE), quote_key(false, Modifiers::NONE)]);
+        // then a, which the layout would compose to á
+        frame(
+            &ctx,
+            &mut ed,
+            vec![key(Key::A, Key::A, true, Modifiers::NONE), egui::Event::Text("á".into()), key(Key::A, Key::A, false, Modifiers::NONE)],
+        );
+        assert_eq!(ed.text, "'a", "a dead quote key must type ' and not compose the next letter");
+    }
+
+    #[test]
+    fn literal_quotes_keep_a_space_after_the_quote() {
+        let (ctx, mut ed) = editor_with_focus("literal-quotes-space");
+        ed.set_literal_quotes(true);
+        frame(&ctx, &mut ed, vec![quote_key(true, Modifiers::NONE), quote_key(false, Modifiers::NONE)]);
+        // space is also the dead-key commit: the quote is already there, so it
+        // has to become a real space instead of a second quote
+        frame(&ctx, &mut ed, vec![key(Key::Space, Key::Space, true, Modifiers::NONE), egui::Event::Text("'".into()), key(Key::Space, Key::Space, false, Modifiers::NONE)]);
+        assert_eq!(ed.text, "' ");
+    }
+
+    #[test]
+    fn literal_quotes_recover_a_cancelled_composition() {
+        let (ctx, mut ed) = editor_with_focus("literal-quotes-b");
+        ed.set_literal_quotes(true);
+        frame(&ctx, &mut ed, vec![quote_key(true, Modifiers::NONE), quote_key(false, Modifiers::NONE)]);
+        // ' + b has no accented form on X11: winit sends the b with no text
+        frame(&ctx, &mut ed, vec![key(Key::B, Key::B, true, Modifiers::NONE), key(Key::B, Key::B, false, Modifiers::NONE)]);
+        assert_eq!(ed.text, "'b", "the b after a dead quote must not disappear");
+    }
+
+    #[test]
+    fn real_quotes_are_not_doubled() {
+        let (ctx, mut ed) = editor_with_focus("literal-quotes-real");
+        ed.set_literal_quotes(true);
+        // a plain US layout sends the quote as text, not as a dead key
+        frame(&ctx, &mut ed, vec![quote_key(true, Modifiers::NONE), egui::Event::Text("'".into()), quote_key(false, Modifiers::NONE)]);
+        assert_eq!(ed.text, "'");
+    }
+
+    #[test]
+    fn dead_quotes_still_compose_when_the_setting_is_off() {
+        let (ctx, mut ed) = editor_with_focus("literal-quotes-off");
+        frame(&ctx, &mut ed, vec![quote_key(true, Modifiers::NONE), quote_key(false, Modifiers::NONE)]);
+        frame(
+            &ctx,
+            &mut ed,
+            vec![key(Key::A, Key::A, true, Modifiers::NONE), egui::Event::Text("á".into()), key(Key::A, Key::A, false, Modifiers::NONE)],
+        );
+        assert_eq!(ed.text, "á");
     }
 }

@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-05
+
 ### Fixed
 
 - Single and double quotes type reliably on US-International and other dead-key layouts: *Settings → Type ' and " directly* inserts the quote even when the layout would compose or cancel it, and the next key stays ASCII (`'select'`); accents remain available through AltGr or the other dead keys. On Linux it is on by default, since its input methods otherwise compose or cancel the next key; turn it off to keep dead-key accents in the editor. The next key is handled even when it goes down before the quote is released

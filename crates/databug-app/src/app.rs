@@ -3428,6 +3428,8 @@ impl DataBugApp {
                     ui.add_space(4.0);
                     changed |= crate::theme::checkbox(ui, p, &mut self.settings.auto_complete, "Show completion while typing").changed();
                     ui.add_space(4.0);
+                    changed |= crate::theme::checkbox(ui, p, &mut self.settings.literal_quotes, "Type ' and \" directly").on_hover_text("For keyboards where those keys are dead keys, such as US-International.\nThe next key is typed plainly, so 'select' stays ASCII; use AltGr or another dead key for accents.\nIME composition is off in the editor while this is on.").changed();
+                    ui.add_space(4.0);
                     ui.separator();
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
@@ -4896,6 +4898,11 @@ impl eframe::App for DataBugApp {
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if let Some(tab) = self.tabs.get_mut(self.active) {
+            let focused = ctx.memory(|m| m.has_focus(tab.editor.id));
+            tab.editor.set_literal_quotes(self.settings.literal_quotes);
+            tab.editor.rewrite_quote_events(&mut raw_input.events, focused);
+        }
         let line = ctx.options(|o| o.line_scroll_speed);
         let page = raw_input.screen_rect.map(|r| r.height()).unwrap_or(600.0);
         raw_input.events = immediate_wheel(std::mem::take(&mut raw_input.events), line, page);
@@ -5225,6 +5232,7 @@ impl DataBugApp {
                                 Some((db, &e.catalog))
                             })
                             .collect();
+                        tab.editor.set_literal_quotes(self.settings.literal_quotes);
                         tab.editor.show(ui, &p, entry.map(|e| &e.catalog), &others, gen, self.settings.auto_complete, self.settings.code_font_size);
                         if let Some(q) = tab.editor.search_database.take() {
                             actions.push(Action::SearchDatabase);

@@ -1229,7 +1229,7 @@ fn conn_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Log
 fn schema_picker(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, cfg: &ConnectionConfig, cat: &Catalog, actions: &mut Vec<Action>) {
     let total = cat.schemas.len();
     let shown = cat.schemas.iter().filter(|s| cfg.schema_visible(&s.name)).count();
-    let noun = if cfg.kind == DbKind::MySql { "databases" } else { "schemas" };
+    let noun = if matches!(cfg.kind, DbKind::MySql | DbKind::ClickHouse) { "databases" } else { "schemas" };
     let text = if cfg.visible_schemas.is_none() { format!("All {total} {noun}") } else { format!("{shown} of {total} {noun}") };
     let width = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 20.0), Sense::click());
@@ -1667,7 +1667,7 @@ mod tests {
         for i in 0..triggers {
             s.objects.push(DbObject { name: format!("trg_{i:05}"), kind: ObjectKind::Trigger, detail: String::new(), ident: String::new(), table: Some(format!("table_{:05}", i % tables.max(1))) });
         }
-        Catalog { default_schema: "public".into(), introspected_at: 1, schemas: vec![s] }
+        Catalog { vocabulary: None, default_schema: "public".into(), introspected_at: 1, schemas: vec![s] }
     }
 
     struct Harness {

@@ -137,7 +137,7 @@ async fn questdb_introspect(c: &mut PgConn) -> anyhow::Result<Catalog> {
         tables.push(t);
     }
     tables.sort_by_cached_key(|t| t.name.to_lowercase());
-    Ok(Catalog { default_schema: "public".into(), introspected_at: crate::now_secs(), schemas: vec![SchemaInfo { name: "public".into(), tables, objects: vec![] }] })
+    Ok(Catalog { vocabulary: None, default_schema: "public".into(), introspected_at: crate::now_secs(), schemas: vec![SchemaInfo { name: "public".into(), tables, objects: vec![] }] })
 }
 
 /// `EXPLAIN` for engines whose plans are text rather than Postgres JSON.

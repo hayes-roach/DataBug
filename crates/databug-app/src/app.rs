@@ -3923,6 +3923,7 @@ impl DataBugApp {
                     let (l, c) = t.editor.line_col();
                     ui.label(small(format!("Ln {l}, Col {c}"), p.muted));
                     ui.label(small(match t.editor.dialect {
+                        Dialect::ClickHouse => "ClickHouse SQL",
                         Dialect::Postgres => "PostgreSQL",
                         Dialect::MySql => "MySQL",
                         Dialect::MsSql => "T-SQL",
@@ -4266,9 +4267,12 @@ impl DataBugApp {
                 plan.wait_frames = 0;
                 // `couch…` scenes: the first connection is a CouchDB server with a
                 // `store` database (see the scene list in docs/development.md)
-                let couch = plan.scene.starts_with("couch") || plan.scene.starts_with("redis");
+                // `clickhouse`: the first connection is a ClickHouse server with a `store` database
+                let couch = plan.scene.starts_with("couch") || plan.scene.starts_with("redis") || plan.scene == "clickhouse";
                 let couch_sql = if plan.scene.starts_with("redis") {
                     "# the top players, a user and the newest orders\nZREVRANGE leaderboard 0 4 WITHSCORES"
+                } else if plan.scene == "clickhouse" {
+                    "-- revenue by day and status\nSELECT toDate(created) AS day, status, count() AS orders, sum(total) AS revenue\nFROM store.orders\nGROUP BY day, status\nORDER BY day DESC, revenue DESC\nLIMIT 100;"
                 } else {
                     "// photos and products\ndb.store.find({type: {$in: [\"photo\", \"product\"]}})"
                 };
@@ -4410,6 +4414,14 @@ impl DataBugApp {
                                 t.editor.cursor = 40;
                             }
                             self.request_run(false, Some(true), ctx);
+                        }
+                        "clickhouse" => {
+                            let id = self.tabs[self.active].conn_id.clone();
+                            self.explorer.open_key(format!("c:{id}"));
+                            self.explorer.open_key(format!("s:{id}:store"));
+                            self.explorer.open_key(format!("g:{id}:store:Table"));
+                            self.explorer.open_key(format!("g:{id}:store:View"));
+                            self.explorer.open_key(format!("t:{id}:store:orders"));
                         }
                         "redis" => {
                             // keep the console's Redis commands (step 2 adds a line and completes it)

@@ -20,6 +20,7 @@ These logos are trademarks of their respective owners. DataBug shows them only t
 | `questdb.png` | QuestDB Ltd. |
 | `influxdb.svg` | InfluxData, Inc. |
 | `h2.svg` | The H2 Database Engine project |
+| `clickhouse.svg` | ClickHouse, Inc. |
 
 Where each file came from and under what license: see `SOURCES.md`.
 

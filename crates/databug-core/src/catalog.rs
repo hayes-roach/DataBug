@@ -224,6 +224,38 @@ pub struct Catalog {
     /// Unix seconds of the last introspection.
     #[serde(default)]
     pub introspected_at: u64,
+    /// The server's own words, for engines that list them (ClickHouse's
+    /// `system.keywords`, `system.functions`, …): completion offers these
+    /// instead of a built-in list, so they match the server's version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocabulary: Option<Box<Vocabulary>>,
+}
+
+/// A name the server knows, with a short description for completion.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Word {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub detail: String,
+}
+
+/// Keywords, functions, types, engines, formats and settings a server
+/// supports.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Vocabulary {
+    /// Parser keywords, some of them several words (`ORDER BY`, `ON CLUSTER`).
+    pub keywords: Vec<String>,
+    pub functions: Vec<Word>,
+    pub aggregate_functions: Vec<Word>,
+    pub table_functions: Vec<Word>,
+    /// `-If`, `-Array`, …: suffixes that make an aggregate function out of another.
+    pub combinators: Vec<String>,
+    pub types: Vec<String>,
+    pub table_engines: Vec<String>,
+    pub database_engines: Vec<String>,
+    pub formats: Vec<String>,
+    pub settings: Vec<Word>,
 }
 
 impl Catalog {

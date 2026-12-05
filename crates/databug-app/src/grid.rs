@@ -9,6 +9,23 @@ use std::fmt::Write as _;
 use std::time::Duration;
 use databug_core::{ColumnMeta, Dialect, ResultSet};
 
+const KEY_LOCKED: &str = "ClickHouse can't change a sort key column of a stored row; delete the row and add it again";
+
+/// Whether a ClickHouse column's values can be matched with `=` against
+/// their text: numbers (not floats, whose text may round), strings, dates,
+/// UUIDs, enums and IPs, but not arrays, maps, tuples or JSON.
+fn clickhouse_comparable(type_name: &str) -> bool {
+    let mut t = type_name.trim();
+    for wrap in ["Nullable(", "LowCardinality("] {
+        while let Some(inner) = t.strip_prefix(wrap).and_then(|x| x.strip_suffix(')')) {
+            t = inner;
+        }
+    }
+    let base = t.split('(').next().unwrap_or("");
+    matches!(base, "String" | "FixedString" | "UUID" | "Date" | "Date32" | "DateTime" | "DateTime64" | "Enum8" | "Enum16" | "IPv4" | "IPv6" | "Decimal" | "Decimal32" | "Decimal64" | "Decimal128" | "Decimal256")
+        || (base.starts_with("Int") || base.starts_with("UInt")) && base[if base.starts_with('U') { 4 } else { 3 }..].chars().all(|c| c.is_ascii_digit())
+}
+
 #[derive(Clone, Debug)]
 pub struct EditTarget {
     pub qualified: String,
@@ -521,7 +538,11 @@ impl ResultView {
             }
             if enter && self.edit_target.is_some() {
                 if let Some(&dr) = self.order.get(r) {
-                    self.editing = Some((dr, c as u16, self.cell(dr, c).unwrap_or("").to_string()));
+                    if self.key_locked(dr, c) {
+                        action = GridAction::Toast(KEY_LOCKED.into());
+                    } else {
+                        self.editing = Some((dr, c as u16, self.cell(dr, c).unwrap_or("").to_string()));
+                    }
                 }
             }
         }
@@ -830,7 +851,11 @@ impl ResultView {
         }
         if let Some((vr, ci)) = start_edit {
             let dr = self.order[vr];
-            self.editing = Some((dr, ci as u16, self.cell(dr, ci).unwrap_or("").to_string()));
+            if self.key_locked(dr, ci) {
+                action = GridAction::Toast(KEY_LOCKED.into());
+            } else {
+                self.editing = Some((dr, ci as u16, self.cell(dr, ci).unwrap_or("").to_string()));
+            }
         }
         if cancel_edit {
             self.editing = None;
@@ -922,16 +947,43 @@ impl ResultView {
         }
     }
 
+    /// ClickHouse can't change a sort key column of a row already stored
+    /// (`Cannot UPDATE key column`), so those cells stay as they are.
+    fn key_locked(&self, dr: u32, c: usize) -> bool {
+        self.dialect == Dialect::ClickHouse && !self.is_inserted(dr) && self.edit_target.as_ref().is_some_and(|t| t.pk_cols.contains(&c))
+    }
+
+    /// The columns a saved change finds its row by: the primary key, and on
+    /// ClickHouse (where the key is a sort key that can repeat) every other
+    /// column with a plain value too, so a row is matched as exactly as
+    /// the result allows.
+    fn match_cols(&self, t: &EditTarget) -> Vec<usize> {
+        let mut cols = t.pk_cols.clone();
+        if self.dialect == Dialect::ClickHouse {
+            for (i, c) in self.columns.iter().enumerate() {
+                if !cols.contains(&i) && clickhouse_comparable(&c.type_name) {
+                    cols.push(i);
+                }
+            }
+        }
+        cols
+    }
+
     /// The statements that save the pending changes: DELETEs, then UPDATEs,
     /// then INSERTs. Rows are matched on their original primary key values.
+    /// ClickHouse gets `DELETE FROM` (lightweight delete) and `ALTER TABLE …
+    /// UPDATE`, which works on every MergeTree table; `mutations_sync = 2`
+    /// makes it wait until the change is written.
     pub(crate) fn update_statements(&self) -> Result<Vec<String>, String> {
         let t = self.edit_target.as_ref().ok_or("This result isn't editable")?;
         let q = |n: &str| self.dialect.quote_ident(n);
+        let ch = self.dialect == Dialect::ClickHouse;
+        let match_cols = self.match_cols(t);
         let key = |r: u32| -> Result<String, String> {
             if t.pk_cols.is_empty() {
                 return Err("Can't save: the table has no primary key in this result".into());
             }
-            Ok(t.pk_cols
+            Ok(match_cols
                 .iter()
                 .map(|&pk| {
                     let orig = self.data.cell(r as usize, pk);
@@ -960,12 +1012,19 @@ impl ResultView {
                 continue;
             }
             let set: Vec<String> = cols.iter().map(|(c, v)| format!("{} = {}", q(&self.columns[*c as usize].name), self.literal(v.map(|s| s.as_str()), *c as usize, t.numeric[*c as usize]))).collect();
-            out.push(format!("UPDATE {} SET {} WHERE {}", t.qualified, set.join(", "), key(*r)?));
+            if ch {
+                out.push(format!("ALTER TABLE {} UPDATE {} WHERE {} SETTINGS mutations_sync = 2", t.qualified, set.join(", "), key(*r)?));
+            } else {
+                out.push(format!("UPDATE {} SET {} WHERE {}", t.qualified, set.join(", "), key(*r)?));
+            }
         }
         if let Some(f) = self.inserted_from {
             for r in (f..self.data.rows() as u32).filter(|r| !self.deleted.contains(r)) {
                 // only the columns you filled in, so the table's defaults apply to the rest
                 let cols = by_row.get(&r).cloned().unwrap_or_default();
+                if cols.is_empty() && ch {
+                    return Err("Fill in at least one value in each new row: ClickHouse can't insert a row of only defaults".into());
+                }
                 if cols.is_empty() {
                     inserts.push(match self.dialect {
                         Dialect::MySql => format!("INSERT INTO {} () VALUES ()", t.qualified),
@@ -1166,6 +1225,40 @@ mod tests {
         g.edit_target = Some(EditTarget { qualified: "public.t".into(), pk_cols: vec![0], numeric: vec![true, false] });
         g.set_cell(0, 1, Some("it's".into()));
         assert_eq!(g.update_statements().unwrap(), vec!["UPDATE public.t SET name = 'it''s' WHERE id = 7"]);
+    }
+
+    #[test]
+    fn clickhouse_edits_use_its_statements() {
+        let cols = vec![
+            ColumnMeta::new("id", "UInt64"),
+            ColumnMeta::new("status", "LowCardinality(String)"),
+            ColumnMeta::new("note", "Nullable(String)"),
+            ColumnMeta::new("score", "Float64"),
+            ColumnMeta::new("tags", "Array(String)"),
+        ];
+        let mut g = ResultView::new("r".into(), cols, Dialect::ClickHouse, 1);
+        let mut rs = ResultSet::new(5);
+        for v in [Some("7"), Some("it's \\ ok"), None, Some("0.1"), Some("[\"a\"]")] {
+            rs.push(v);
+        }
+        for v in [Some("8"), Some("shipped"), Some("gift"), Some("2.5"), Some("[]")] {
+            rs.push(v);
+        }
+        g.append(rs);
+        g.edit_target = Some(EditTarget { qualified: "store.orders".into(), pk_cols: vec![0], numeric: vec![true, false, false, true, false] });
+        // the sort key can't change on a stored row
+        assert!(g.key_locked(0, 0) && !g.key_locked(0, 1));
+        g.set_cell(0, 1, Some("pending".into()));
+        g.toggle_delete(&[1].into());
+        assert_eq!(
+            g.update_statements().unwrap(),
+            vec![
+                // floats and arrays aren't matched on; the key and plain values are
+                "DELETE FROM store.orders WHERE id = 8 AND status = 'shipped' AND note = 'gift'",
+                "ALTER TABLE store.orders UPDATE status = 'pending' WHERE id = 7 AND status = 'it''s \\\\ ok' AND note IS NULL SETTINGS mutations_sync = 2",
+            ]
+        );
+        assert!(clickhouse_comparable("Nullable(Decimal(12, 2))") && clickhouse_comparable("UInt256") && !clickhouse_comparable("Float32") && !clickhouse_comparable("Map(String, String)"));
     }
 
     #[test]

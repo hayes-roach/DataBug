@@ -1,0 +1,5061 @@
+# ClickHouse's own words, for completion before a server's are loaded.
+# Generated from ClickHouse 26.11.10.7 with the queries in
+# databug-drivers/src/clickhouse.rs (VOCABULARY); a connected server's own
+# lists replace these. One section per [header]; tab before a detail.
+[keywords]
+ABI
+ADD
+ADD COLUMN
+ADD CONSTRAINT
+ADD ENUM VALUES
+ADD INDEX
+ADD PROJECTION
+ADD STATISTICS
+ADMIN OPTION FOR
+AFTER
+AGGREGATE
+ALGORITHM
+ALIAS
+ALL
+ALL PROFILES
+ALL SETTINGS
+ALTER
+ALTER COLUMN
+ALTER DATABASE
+ALTER MASKING POLICY
+ALTER POLICY
+ALTER PROFILE
+ALTER PROFILES
+ALTER QUOTA
+ALTER ROLE
+ALTER ROW POLICY
+ALTER SETTINGS PROFILE
+ALTER TABLE
+ALTER TEMPORARY TABLE
+ALTER USER
+ANALYZE
+AND
+AND STDOUT
+ANTI
+ANY
+APPEND
+APPLY
+APPLY DELETED MASK
+APPLY PATCHES
+ARGUMENTS
+ARRAY JOIN
+AS
+ASC
+ASCENDING
+ASOF
+ASSUME
+AST
+ASYNC
+AT
+AT TIME ZONE
+ATTACH
+ATTACH MASKING POLICY
+ATTACH PART
+ATTACH PARTITION
+ATTACH POLICY
+ATTACH PROFILE
+ATTACH QUOTA
+ATTACH ROLE
+ATTACH ROW POLICY
+ATTACH SETTINGS PROFILE
+ATTACH USER
+AUTO_INCREMENT
+AZURE
+BACKUP
+BCRYPT_HASH
+BCRYPT_PASSWORD
+BEGIN TRANSACTION
+BETWEEN
+BIDIRECTIONAL
+BOTH
+BOUNDED
+BY
+CASCADE
+CASE
+CAST
+CENTURY
+CHANGE
+CHANGEABLE_IN_READONLY
+CHANGED
+CHAR
+CHAR VARYING
+CHARACTER
+CHARACTER LARGE OBJECT
+CHARACTER VARYING
+CHECK
+CHECK ALL TABLES
+CHECK DATABASE
+CHECK GRANT
+CHECK TABLE
+CLEANUP
+CLEAR COLUMN
+CLEAR INDEX
+CLEAR PROJECTION
+CLEAR STATISTICS
+CLONE
+CLONE AS
+CLUSTER
+CLUSTERS
+CN
+CODEC
+COLLATE
+COLUMN
+COLUMNS
+COMMENT
+COMMENT COLUMN
+COMMIT
+COMPRESSION
+CONNECTIONS
+CONST
+CONSTRAINT
+COPY
+CREATE
+CREATE MASKING POLICY
+CREATE POLICY
+CREATE PROFILE
+CREATE QUOTA
+CREATE ROLE
+CREATE ROW POLICY
+CREATE SETTINGS PROFILE
+CREATE TABLE
+CREATE TEMPORARY TABLE
+CREATE TOKEN
+CREATE USER
+CROSS
+CUBE
+CURRENT
+CURRENT GRANTS
+CURRENT QUOTA
+CURRENT ROLES
+CURRENT ROW
+CURRENT TRANSACTION
+CURRENTUSER
+CURRENT_USER
+CURSOR
+D
+DATA
+DATABASE
+DATABASES
+DATE
+DAY
+DAYS
+DD
+DEALLOCATE
+DECADE
+DEDUPLICATE
+DEFAULT
+DEFAULT DATABASE
+DEFAULT ROLE
+DEFINER
+DELETE
+DEPENDS ON
+DESC
+DESCENDING
+DESCRIBE
+DETACH
+DETACH PART
+DETACH PARTITION
+DETERMINISTIC
+DICTIONARIES
+DICTIONARY
+DISK
+DISTINCT
+DISTINCT ON
+DIV
+DOUBLE_SHA1_HASH
+DOUBLE_SHA1_PASSWORD
+DOW
+DOY
+DROP
+DROP COLUMN
+DROP CONSTRAINT
+DROP DEFAULT
+DROP DETACHED PART
+DROP DETACHED PARTITION
+DROP INDEX
+DROP PART
+DROP PARTITION
+DROP PROJECTION
+DROP STATISTICS
+DROP TABLE
+DROP TEMPORARY TABLE
+DRY RUN
+ELSE
+EMPTY
+EMPTY AS
+ENABLED ROLES
+END
+ENFORCED
+ENGINE
+EPHEMERAL
+EPOCH
+ESCAPE
+ESTIMATE
+EVENT
+EVERY
+EXCEPT
+EXCEPT DATA FROM TABLE
+EXCEPT DATA FROM TABLES
+EXCEPT DATABASE
+EXCEPT DATABASES
+EXCEPT TABLE
+EXCEPT TABLES
+EXCHANGE DICTIONARIES
+EXCHANGE TABLES
+EXECUTE
+EXECUTE AS
+EXISTS
+EXPLAIN
+EXPRESSION
+EXTEND
+EXTENDED
+EXTERNAL DDL FROM
+FALSE
+FETCH
+FETCH PART
+FETCH PARTITION
+FIELDS
+FILE
+FILESYSTEM CACHE
+FILESYSTEM CACHES
+FILTER
+FINAL
+FIRST
+FOLLOWING
+FOR
+FORCE
+FOREIGN
+FOREIGN KEY
+FORGET PARTITION
+FORMAT
+FREEZE
+FROM
+FROM INFILE
+FROM SHARD
+FROM SNAPSHOT
+FULL
+FULLTEXT
+FUNCTION
+Files
+GLOBAL
+GLOBAL IN
+GLOBAL NOT IN
+GRANT
+GRANT OPTION FOR
+GRANTEES
+GRANTS
+GRANULARITY
+GROUP BY
+GROUPING SETS
+GROUPS
+H
+HANDLER
+HASH
+HAVING
+HDFS
+HH
+HIERARCHICAL
+HOST
+HOUR
+HOURS
+HTTP
+HYPOTHETICAL
+ID
+IDENTIFIED
+IDLE TIMEOUT
+IF EMPTY
+IF EXISTS
+IF NOT EXISTS
+IGNORE NULLS
+ILIKE
+IN
+IN PARTITION
+INCREMENTAL
+INDEX
+INDEXES
+INDICES
+INHERIT
+INJECTIVE
+INNER
+INNER COLUMNS
+INNER UUID
+INSERT INTO
+INTERPOLATE
+INTERSECT
+INTERVAL
+INTO OUTFILE
+INVISIBLE
+INVOKER
+IP
+IPV4_PREFIX_BITS
+IPV6_PREFIX_BITS
+IS DISTINCT FROM
+IS FALSE
+IS NOT DISTINCT FROM
+IS NOT FALSE
+IS NOT NULL
+IS NOT TRUE
+IS NOT UNKNOWN
+IS NULL
+IS TRUE
+IS UNKNOWN
+ISODOW
+ISOYEAR
+IS_OBJECT_ID
+JOIN
+JWT
+KERBEROS
+KEY
+KEY BY
+KEYED BY
+KEYS
+KILL
+KIND
+LANGUAGE
+LARGE OBJECT
+LAST
+LATERAL
+LAYOUT
+LDAP
+LEADING
+LEFT
+LEFT ARRAY JOIN
+LESS THAN
+LEVEL
+LIFETIME
+LIGHTWEIGHT
+LIKE
+LIMIT
+LINEAR
+LIST
+LIVE
+LOCAL
+M
+MANIFEST
+MASTER THREAD
+MATCH
+MATERIALIZE
+MATERIALIZE COLUMN
+MATERIALIZE INDEX
+MATERIALIZE PROJECTION
+MATERIALIZE STATISTICS
+MATERIALIZE TTL
+MATERIALIZED
+MAX
+MCS
+MEMORY
+MEMORY RESERVATION
+MERGES
+METHODS
+METRIC FAMILIES
+METRICS
+MI
+MICROSECOND
+MICROSECONDS
+MILLENNIUM
+MILLISECOND
+MILLISECONDS
+MIN
+MINUTE
+MINUTES
+MM
+MOD
+MODIFY
+MODIFY COLUMN
+MODIFY COMMENT
+MODIFY CONSTRAINT
+MODIFY DATABASE COMMENT
+MODIFY DEFINER
+MODIFY ORDER BY
+MODIFY PROJECTION
+MODIFY QUERY
+MODIFY REFRESH
+MODIFY SAMPLE BY
+MODIFY SETTING
+MODIFY SQL SECURITY
+MODIFY STATISTICS
+MODIFY TTL
+MONTH
+MONTHS
+MOVE
+MOVE PART
+MOVE PARTITION
+MS
+MUTATION
+N
+NAME
+NAMED COLLECTION
+NANOSECOND
+NANOSECONDS
+NATURAL
+NEXT
+NO ACTION
+NO DELAY
+NO LIMITS
+NONE
+NOT
+NOT BETWEEN
+NOT IDENTIFIED
+NOT ILIKE
+NOT IN
+NOT KEYED
+NOT LIKE
+NOT OVERRIDABLE
+NOT SIMILAR TO
+NO_AUTHENTICATION
+NO_PASSWORD
+NS
+NULL
+NULLS
+OFFSET
+ON
+ON DELETE
+ON UPDATE
+ON VOLUME
+ONLY
+OPTIMIZE TABLE
+OR
+OR REPLACE
+ORDER BY
+OUTER
+OVER
+OVERRIDABLE
+PARALLEL WITH
+PART
+PARTIAL
+PARTITION
+PARTITION BY
+PARTITIONS
+PARTS
+PART_MOVE_TO_SHARD
+PASTE
+PATH
+PAUSE
+PERIODIC REFRESH
+PERMANENTLY
+PERMISSIVE
+PERSISTENT
+PIPELINE
+PLACING
+PLAINTEXT_PASSWORD
+PLAN
+POPULATE
+PRECEDING
+PRECISION
+PREFIX
+PREPARE
+PREWHERE
+PRIMARY
+PRIMARY KEY
+PRIORITY
+PROFILE
+PROFILES
+PROJECTION
+PROJECTIONS
+PROTOCOL
+PULL
+Protobuf
+Q
+QQ
+QUALIFY
+QUARTER
+QUARTERS
+QUERY
+QUERY TREE
+QUOTA
+RANDOMIZE FOR
+RANDOMIZED
+RANGE
+READ
+READONLY
+REALM
+RECENT SAMPLES
+RECOMPRESS
+RECURSIVE
+REFERENCES
+REFRESH
+REGEXP
+REMOVE
+REMOVE SAMPLE BY
+REMOVE TTL
+RENAME
+RENAME COLUMN
+RENAME DATABASE
+RENAME DICTIONARY
+RENAME TABLE
+RENAME TO
+REPLACE
+REPLACE PARTITION
+REPLICATED
+RESET AUTHENTICATION METHODS TO NEW
+RESET SETTING
+RESOURCE
+RESPECT NULLS
+RESTORE
+RESTRICT
+RESTRICTIVE
+RESUME
+RETURNING
+RETURNS
+REVOKE
+REWRITE PARTS
+RIGHT
+ROLE
+ROLLBACK
+ROLLUP
+ROW
+ROWS
+S
+S3
+SALT
+SAMPLE
+SAMPLE BY
+SAMPLES
+SAN
+SCHEME
+SCRAM_SHA256_HASH
+SCRAM_SHA256_PASSWORD
+SECOND
+SECONDS
+SEGMENTS
+SELECT
+SEMI
+SEQUENTIAL
+SERVER
+SET
+SET DEFAULT
+SET DEFAULT ROLE
+SET FAKE TIME
+SET NULL
+SET ROLE
+SET ROLE DEFAULT
+SET TRANSACTION SNAPSHOT
+SETTING
+SETTINGS
+SHA256_HASH
+SHA256_PASSWORD
+SHARDS
+SHARED
+SHOW
+SHOW ACCESS
+SHOW CREATE
+SHOW ENGINES
+SHOW FUNCTIONS
+SHOW GRANTS
+SHOW PRIVILEGES
+SHOW PROCESSLIST
+SHOW SETTING
+SHUFFLE
+SIGNED
+SIMILAR TO
+SIMPLE
+SKIP
+SNAPSHOT
+SOME
+SOURCE
+SPATIAL
+SQL SECURITY
+SQL_TSI_DAY
+SQL_TSI_HOUR
+SQL_TSI_MICROSECOND
+SQL_TSI_MILLISECOND
+SQL_TSI_MINUTE
+SQL_TSI_MONTH
+SQL_TSI_NANOSECOND
+SQL_TSI_QUARTER
+SQL_TSI_SECOND
+SQL_TSI_WEEK
+SQL_TSI_YEAR
+SS
+SSH_KEY
+SSL_CERTIFICATE
+STALENESS
+START TRANSACTION
+STATISTICS
+STEP
+STORAGE
+STREAM
+STRICT
+SUBPARTITION
+SUBPARTITION BY
+SUBPARTITIONS
+SUSPEND
+SYNC
+SYNTAX
+SYSTEM
+TABLE
+TABLE OVERRIDE
+TABLES
+TAG
+TAGS
+TEMPORARY
+TEMPORARY TABLE
+TEST
+THEN
+TIME RANGES
+TIME ZONE
+TIMESTAMP
+TIMEZONE_HOUR
+TIMEZONE_MINUTE
+TO
+TO DISK
+TO INNER UUID
+TO SHARD
+TO TABLE
+TO VOLUME
+TOP
+TOTALS
+TRACKING ONLY
+TRAILING
+TRANSACTION
+TRIGGER
+TRUE
+TRUNCATE
+TTL
+TYPE
+TYPEOF
+UNBOUNDED
+UNDROP
+UNFREEZE
+UNION
+UNIQUE
+UNIQUE KEY
+UNLOCK SNAPSHOT
+UNORDERED
+UNSET FAKE TIME
+UNSIGNED
+UNTIL
+UPDATE
+URL
+USE
+USING
+UUID
+VALID FOR
+VALID UNTIL
+VALUES
+VARYING
+VIEW
+VISIBLE
+WATERMARK
+WEEK
+WEEKS
+WHATIF
+WHEN
+WHERE
+WINDOW
+WITH
+WITH ADMIN OPTION
+WITH CHECK
+WITH FILL
+WITH GRANT OPTION
+WITH IMPLICIT
+WITH NAME
+WITH REPLACE OPTION
+WITH SETTINGS
+WITH TABLES
+WITH TIES
+WITH_ITEMINDEX
+WK
+WORKER THREAD
+WORKLOAD
+WRITABLE
+WRITE
+WW
+YEAR
+YEARS
+YY
+YYYY
+ZKPATH
+bagexpansion
+base_backup
+cluster_host_ids
+[functions]
+AIClassify	alias of aiClassify
+AIEmbed	alias of aiEmbed
+AIExtract	alias of aiExtract
+AIFilter	alias of aiFilter
+AIGenerate	alias of aiGenerate
+AIRedact	alias of aiRedact
+AISimilarity	alias of aiSimilarity
+AITranslate	alias of aiTranslate
+BLAKE3	BLAKE3(message)
+CARDINALITY	alias of length
+CAST	CAST(x, T)
+CHARACTER_LENGTH	alias of lengthUTF8
+CHAR_LENGTH	alias of lengthUTF8
+CRC32	CRC32(s)
+CRC32IEEE	CRC32IEEE(s)
+CRC64	CRC64(s)
+DATABASE	alias of currentDatabase
+DATE	DATE(expr)
+DATE_DIFF	alias of dateDiff
+DATE_FORMAT	alias of formatDateTime
+DATE_TRUNC	alias of dateTrunc
+DAY	alias of toDayOfMonth
+DAYOFMONTH	alias of toDayOfMonth
+DAYOFWEEK	alias of toDayOfWeek
+DAYOFYEAR	alias of toDayOfYear
+DAY_OF_MONTH	alias of toDayOfMonth
+DAY_OF_WEEK	alias of toDayOfWeek
+DAY_OF_YEAR	alias of toDayOfYear
+FORMAT_BYTES	alias of formatReadableSize
+FORMAT_DATETIME	alias of formatDateTimeInJodaSyntax
+FQDN	FQDN()
+FROM_BASE64	alias of base64Decode
+FROM_DAYS	alias of fromDaysSinceYearZero
+FROM_UNIXTIME	alias of fromUnixTimestamp
+HMAC	HMAC(mode, message, key)
+HOUR	alias of toHour
+INET6_ATON	alias of IPv6StringToNum
+INET6_NTOA	alias of IPv6NumToString
+INET_ATON	alias of IPv4StringToNum
+INET_NTOA	alias of IPv4NumToString
+IPv4CIDRToRange	IPv4CIDRToRange(ipv4, cidr)
+IPv4NumToString	IPv4NumToString(num)
+IPv4NumToStringClassC	IPv4NumToStringClassC(num)
+IPv4StringToNum	IPv4StringToNum(string)
+IPv4StringToNumOrDefault	IPv4StringToNumOrDefault(string)
+IPv4StringToNumOrNull	IPv4StringToNumOrNull(string)
+IPv4ToIPv6	IPv4ToIPv6(x)
+IPv6CIDRToRange	IPv6CIDRToRange(ipv6, cidr)
+IPv6NumToString	IPv6NumToString(x)
+IPv6StringToNum	IPv6StringToNum(string)
+IPv6StringToNumOrDefault	IPv6StringToNumOrDefault(string)
+IPv6StringToNumOrNull	IPv6StringToNumOrNull(string)
+JSONAllPaths	JSONAllPaths(json)
+JSONAllPathsWithTypes	JSONAllPathsWithTypes(json)
+JSONAllValues	JSONAllValues(json)
+JSONArrayLength	JSONArrayLength(json)
+JSONDynamicPaths	JSONDynamicPaths(json)
+JSONDynamicPathsWithTypes	JSONDynamicPathsWithTypes(json)
+JSONExtract	JSONExtract(json[, indices_or_keys, ...], return_type)
+JSONExtractArrayRaw	JSONExtractArrayRaw(json[, indices_or_keys, ...])
+JSONExtractArrayRawCaseInsensitive	JSONExtractArrayRawCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractBool	JSONExtractBool(json[, indices_or_keys, ...])
+JSONExtractBoolCaseInsensitive	JSONExtractBoolCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractCaseInsensitive	JSONExtractCaseInsensitive(json [, indices_or_keys...], return_type)
+JSONExtractFloat	JSONExtractFloat(json[, indices_or_keys, ...])
+JSONExtractFloatCaseInsensitive	JSONExtractFloatCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractInt	JSONExtractInt(json[, indices_or_keys, ...])
+JSONExtractIntCaseInsensitive	JSONExtractIntCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractKeys	JSONExtractKeys(json[, indices_or_keys, ...])
+JSONExtractKeysAndValues	JSONExtractKeysAndValues(json[, indices_or_keys, ...], value_type)
+JSONExtractKeysAndValuesCaseInsensitive	JSONExtractKeysAndValuesCaseInsensitive(json [, indices_or_keys...], value_type)
+JSONExtractKeysAndValuesRaw	JSONExtractKeysAndValuesRaw(json[, indices_or_keys, ...])
+JSONExtractKeysAndValuesRawCaseInsensitive	JSONExtractKeysAndValuesRawCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractKeysCaseInsensitive	JSONExtractKeysCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractLeafPathsAndValues	JSONExtractLeafPathsAndValues(json[, skip_regex[, arrays]])
+JSONExtractLeafValues	JSONExtractLeafValues(json[, skip_regex[, arrays]])
+JSONExtractRaw	JSONExtractRaw(json[, indices_or_keys, ...])
+JSONExtractRawCaseInsensitive	JSONExtractRawCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractString	JSONExtractString(json[, indices_or_keys, ...])
+JSONExtractStringCaseInsensitive	JSONExtractStringCaseInsensitive(json [, indices_or_keys]...)
+JSONExtractUInt	JSONExtractUInt(json [, indices_or_keys, ...])
+JSONExtractUIntCaseInsensitive	JSONExtractUIntCaseInsensitive(json [, indices_or_keys]...)
+JSONHas	JSONHas(json[ ,indices_or_keys, ...])
+JSONKey	JSONKey(json[, indices_or_keys, ...])
+JSONLength	JSONLength(json [, indices_or_keys, ...])
+JSONMergePatch	JSONMergePatch(json1[, json2, ...])
+JSONRemove	JSONRemove(json, path[, path ...])
+JSONSharedDataPaths	JSONSharedDataPaths(json)
+JSONSharedDataPathsWithTypes	JSONSharedDataPathsWithTypes(json)
+JSONType	JSONType(json[, indices_or_keys, ...])
+JSON_ARRAY_LENGTH	alias of JSONArrayLength
+JSON_EXISTS	JSON_EXISTS(json, path)
+JSON_QUERY	JSON_QUERY(json, path)
+JSON_REMOVE	alias of JSONRemove
+JSON_VALUE	JSON_VALUE(json, path)
+L1Distance	L1Distance(vector1, vector2)
+L1Norm	L1Norm(vector)
+L1Normalize	L1Normalize(vector)
+L2Distance	L2Distance(vector1, vector2)
+L2DistanceTransposed	L2DistanceTransposed(vector1, vector2, p[, used_dims])
+L2DistanceTransposedQuantized	L2DistanceTransposedQuantized(vectors, reference, p[, used_dims])
+L2Norm	L2Norm(vector)
+L2Normalize	L2Normalize(vector)
+L2SquaredDistance	L2SquaredDistance(vector1, vector2)
+L2SquaredNorm	L2SquaredNorm(vector)
+LAST_DAY	alias of toLastDayOfMonth
+LAST_DAY_OF_MONTH	alias of toLastDayOfMonth
+LinfDistance	LinfDistance(vector1, vector2)
+LinfNorm	LinfNorm(vector)
+LinfNormalize	LinfNormalize(vector)
+LpDistance	LpDistance(vector1, vector2, p)
+LpNorm	LpNorm(vector, p)
+LpNormalize	LpNormalize(vector, p)
+MACNumToString	MACNumToString(num)
+MACStringToNum	MACStringToNum(s)
+MACStringToOUI	MACStringToOUI(s)
+MAP_FROM_ARRAYS	alias of mapFromArrays
+MD4	MD4(s)
+MD5	MD5(s)
+MGRSToGeo	MGRSToGeo(mgrs)
+MICROSECOND	alias of toMicrosecond
+MILLISECOND	alias of toMillisecond
+MINUTE	alias of toMinute
+MONTH	alias of toMonth
+MVTBoundingBox	MVTBoundingBox(zoom, tile_x, tile_y[, margin])
+MVTBoundingBoxMercator	MVTBoundingBoxMercator(zoom, tile_x, tile_y[, margin])
+MVTEncodeGeom	MVTEncodeGeom(geometry, zoom, tile_x, tile_y[, extent[, buffer[, clip]]])
+NANOSECOND	alias of toNanosecond
+NATURAL_SORT_KEY	alias of naturalSortKey
+OCTET_LENGTH	alias of length
+QUARTER	alias of toQuarter
+REGEXP_EXTRACT	alias of regexpExtract
+REGEXP_LIKE	alias of match
+REGEXP_MATCHES	alias of match
+REGEXP_REPLACE	alias of replaceRegexpAll
+REGEXP_SUBSTR	alias of regexpExtract
+RIPEMD160	RIPEMD160(s)
+SCHEMA	alias of currentDatabase
+SECOND	alias of toSecond
+SHA1	SHA1(s)
+SHA224	SHA224(s)
+SHA256	SHA256(s)
+SHA384	SHA384(s)
+SHA512	SHA512(s)
+SHA512_256	SHA512_256(s)
+ST_AsMVTGeom	alias of MVTEncodeGeom
+ST_ExteriorRing	alias of exteriorRing
+ST_InteriorRingN	alias of interiorRingN
+ST_Length	alias of lengthCartesian
+ST_LineFromWKB	alias of readWKBLineString
+ST_MLineFromWKB	alias of readWKBMultiLineString
+ST_MPointFromWKB	alias of readWKBMultiPoint
+ST_MPolyFromWKB	alias of readWKBMultiPolygon
+ST_PointFromWKB	alias of readWKBPoint
+ST_PointN	alias of pointN
+ST_PolyFromWKB	alias of readWKBPolygon
+SUBSTRING_INDEX	alias of substringIndex
+SVG	alias of svg
+TIMESTAMP_DIFF	alias of dateDiff
+TO_BASE64	alias of base64Encode
+TO_DAYS	alias of toDaysSinceYearZero
+TO_UNIXTIME	alias of parseDateTime
+ULIDStringToDateTime	ULIDStringToDateTime(ulid[, timezone])
+URLHash	URLHash(url[, N])
+URLHierarchy	URLHierarchy(url)
+URLPathHierarchy	URLPathHierarchy(url)
+UTCTimestamp	UTCTimestamp()
+UTC_timestamp	alias of UTCTimestamp
+UTMToGeo	UTMToGeo(easting, northing, zone, is_north)
+UUIDNumToString	UUIDNumToString(binary[, variant])
+UUIDStringToNum	UUIDStringToNum(string[, variant = 1])
+UUIDToNum	UUIDToNum(uuid[, variant = 1])
+UUIDv7ToDateTime	UUIDv7ToDateTime(uuid[, timezone])
+WEEK_OF_YEAR	alias of toISOWeek
+WKB	alias of wkb
+WKT	alias of wkt
+YEAR	alias of toYear
+YEAR_OF_WEEK	alias of toISOYear
+YYYYMMDDToDate	YYYYMMDDToDate(YYYYMMDD)
+YYYYMMDDToDate32	YYYYMMDDToDate32(YYYYMMDD)
+YYYYMMDDhhmmssToDateTime	YYYYMMDDhhmmssToDateTime(YYYYMMDDhhmmss[, timezone])
+YYYYMMDDhhmmssToDateTime64	YYYYMMDDhhmmssToDateTime64(YYYYMMDDhhmmss[, precision[, timezone]])
+abs	abs(x)
+accurateCast	accurateCast(x, T)
+accurateCastOrDefault	accurateCastOrDefault(x, T[, default_value])
+accurateCastOrNull	accurateCastOrNull(x, T)
+acos	acos(x)
+acosh	acosh(x)
+addDate	addDate(datetime, interval)
+addDays	addDays(datetime, num)
+addHours	addHours(datetime, num)
+addInterval	addInterval(interval_1, interval_2)
+addMicroseconds	addMicroseconds(datetime, num)
+addMilliseconds	addMilliseconds(datetime, num)
+addMinutes	addMinutes(datetime, num)
+addMonths	addMonths(datetime, num)
+addNanoseconds	addNanoseconds(datetime, num)
+addQuarters	addQuarters(datetime, num)
+addSeconds	addSeconds(datetime, num)
+addTupleOfIntervals	addTupleOfIntervals(datetime, intervals)
+addWeeks	addWeeks(datetime, num)
+addYears	addYears(datetime, num)
+addressToLine	addressToLine(address_of_binary_instruction)
+addressToLineWithInlines	addressToLineWithInlines(address_of_binary_instruction)
+addressToSymbol	addressToSymbol(address_of_binary_instruction)
+aes_decrypt_mysql	aes_decrypt_mysql(mode, ciphertext, key[, iv])
+aes_encrypt_mysql	aes_encrypt_mysql(mode, plaintext, key[, iv])
+age	age('unit', startdate, enddate[, timezone])
+aiClassify	aiClassify(text, categories[, params])
+aiEmbed	aiEmbed(text, model[, params])
+aiExtract	aiExtract(text, instruction_or_schema[, params])
+aiFilter	aiFilter(text, condition[, params])
+aiGenerate	aiGenerate(prompt[, params])
+aiRedact	aiRedact(text, categories[, params])
+aiSimilarity	aiSimilarity(text1, text2, model[, params])
+aiTranslate	aiTranslate(text, target_language[, params])
+alphaTokens	alphaTokens(s[, max_substrings])
+and	and(val1, val2[, ...])
+appendTrailingCharIfAbsent	appendTrailingCharIfAbsent(s, c)
+areaCartesian	areaCartesian(object)
+areaSpherical	areaSpherical(object)
+array	array(x1 [, x2, ..., xN])
+arrayAUC	alias of arrayROCAUC
+arrayAUCPR	arrayAUCPR(scores, labels[, partial_offsets])
+arrayAll	arrayAll(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayAutocorrelation	arrayAutocorrelation(arr, [max_lag])
+arrayAvg	arrayAvg([func(x[, y1, ..., yN])], source_arr[, cond1_arr, ... , condN_arr])
+arrayBottomK	arrayBottomK([f,] K, arr [, arr1, ... ,arrN])
+arrayCombinations	arrayCombinations(arr, k)
+arrayCompact	arrayCompact(arr)
+arrayConcat	arrayConcat(arr1 [, arr2, ... , arrN])
+arrayCount	arrayCount([func, ] arr1, ...)
+arrayCumSum	arrayCumSum([func,] arr1[, arr2, ... , arrN])
+arrayCumSumNonNegative	arrayCumSumNonNegative([func,] arr1[, arr2, ... , arrN])
+arrayDifference	arrayDifference(arr)
+arrayDistinct	arrayDistinct(arr)
+arrayDotProduct	arrayDotProduct(v1, v2)
+arrayElement	arrayElement(arr, n)
+arrayElementOrNull	arrayElementOrNull(arr, n)
+arrayEnumerate	arrayEnumerate(arr)
+arrayEnumerateDense	arrayEnumerateDense(arr)
+arrayEnumerateDenseRanked	arrayEnumerateDenseRanked(clear_depth, arr, max_array_depth)
+arrayEnumerateUniq	arrayEnumerateUniq(arr1[, arr2, ... , arrN])
+arrayEnumerateUniqRanked	arrayEnumerateUniqRanked(clear_depth, arr, max_array_depth)
+arrayExcept	arrayExcept(source, except)
+arrayExists	arrayExists(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayFill	arrayFill(func(x [, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayFilter	arrayFilter(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])]
+arrayFirst	arrayFirst(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayFirstIndex	arrayFirstIndex(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayFirstOrNull	arrayFirstOrNull(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayFlatten	arrayFlatten(arr)
+arrayFlattenedLength	arrayFlattenedLength(arr)
+arrayFold	arrayFold(λ(acc, x1 [, x2, x3, ... xN]), arr1 [, arr2, arr3, ... arrN], acc)
+arrayIntersect	arrayIntersect(arr, arr1, ..., arrN)
+arrayJaccardIndex	arrayJaccardIndex(arr_x, arr_y)
+arrayJoin	arrayJoin(arr)
+arrayLast	arrayLast(func(x[, y1, ..., yN]), source[, cond1, ... , condN_arr])
+arrayLastIndex	arrayLastIndex(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayLastOrNull	arrayLastOrNull(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayLevenshteinDistance	arrayLevenshteinDistance(from, to)
+arrayLevenshteinDistanceWeighted	arrayLevenshteinDistanceWeighted(from, to, from_weights, to_weights)
+arrayMap	arrayMap(func, arr)
+arrayMax	arrayMax([func(x[, y1, ..., yN])], source_arr[, cond1_arr, ... , condN_arr])
+arrayMaxIndex	arrayMaxIndex([func(x[, y1, ..., yN])], source_arr[, cond1_arr, ... , condN_arr])
+arrayMin	arrayMin([func(x[, y1, ..., yN])], source_arr[, cond1_arr, ... , condN_arr])
+arrayMinIndex	arrayMinIndex([func(x[, y1, ..., yN])], source_arr[, cond1_arr, ... , condN_arr])
+arrayNormalizedGini	arrayNormalizedGini(predicted, label)
+arrayPRAUC	alias of arrayAUCPR
+arrayPackBitGroupsToFixedString	arrayPackBitGroupsToFixedString(f, n, g, arr1[, arr2, ...])
+arrayPackBitGroupsToString	arrayPackBitGroupsToString(f, g, arr1[, arr2, ...])
+arrayPackBitGroupsToUInt64	arrayPackBitGroupsToUInt64(f, g, arr1[, arr2, ...])
+arrayPackBitsToFixedString	arrayPackBitsToFixedString(f, n, arr1[, arr2, ...])
+arrayPackBitsToString	arrayPackBitsToString(f, arr1[, arr2, ...])
+arrayPackBitsToUInt64	arrayPackBitsToUInt64(f, arr1[, arr2, ...])
+arrayPartialPermutations	arrayPartialPermutations(arr, k)
+arrayPartialReverseSort	arrayPartialReverseSort([f,] limit, arr [, arr1, ... ,arrN])
+arrayPartialShuffle	arrayPartialShuffle(arr [, limit[, seed]])
+arrayPartialSort	arrayPartialSort([f,] limit, arr [, arr1, ... ,arrN])
+arrayPermutations	arrayPermutations(arr)
+arrayPopBack	arrayPopBack(arr)
+arrayPopFront	arrayPopFront(arr)
+arrayProduct	arrayProduct([func(x[, y1, ..., yN])], source_arr[, cond1_arr, ... , condN_arr])
+arrayPushBack	arrayPushBack(arr, x)
+arrayPushFront	arrayPushFront(arr, x)
+arrayROCAUC	arrayROCAUC(scores, labels[, scale[, partial_offsets]])
+arrayRandomSample	arrayRandomSample(arr, samples)
+arrayReduce	arrayReduce(agg_f, arr1[, arr2, ... , arrN])
+arrayReduceInRanges	arrayReduceInRanges(agg_f, ranges, arr1[, arr2, ... ,arrN])
+arrayRemove	arrayRemove(arr, elem)
+arrayRemoveAt	arrayRemoveAt(arr, index)
+arrayResize	arrayResize(arr, size[, extender])
+arrayReverse	arrayReverse(arr)
+arrayReverseFill	arrayReverseFill(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayReverseSort	arrayReverseSort([f,] arr [, arr1, ... ,arrN])
+arrayReverseSplit	arrayReverseSplit(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayRotateLeft	arrayRotateLeft(arr, n)
+arrayRotateRight	arrayRotateRight(arr, n)
+arrayShiftLeft	arrayShiftLeft(arr, n[, default])
+arrayShiftRight	arrayShiftRight(arr, n[, default])
+arrayShingles	arrayShingles(arr, l)
+arrayShuffle	arrayShuffle(arr [, seed])
+arraySimilarity	arraySimilarity(from, to, from_weights, to_weights)
+arraySlice	arraySlice(arr, offset [, length])
+arraySort	arraySort([f,] arr [, arr1, ... ,arrN])
+arraySplit	arraySplit(func(x[, y1, ..., yN]), source_arr[, cond1_arr, ... , condN_arr])
+arrayStringConcat	arrayStringConcat(arr[, separator])
+arraySum	arraySum([func(x[, y1, ..., yN])], source_arr[, cond1_arr, ... , condN_arr])
+arraySymmetricDifference	arraySymmetricDifference(arr1, arr2, ... , arrN)
+arrayTopK	arrayTopK([f,] K, arr [, arr1, ... ,arrN])
+arrayTranspose	arrayTranspose(arr)
+arrayTreePreorder	arrayTreePreorder(ids, parent_ids)
+arrayUnion	arrayUnion(arr1, arr2, ..., arrN)
+arrayUniq	arrayUniq(arr1[, arr2, ..., arrN])
+arrayWithConstant	arrayWithConstant(N, x)
+arrayZip	arrayZip(arr1, arr2, ... , arrN)
+arrayZipUnaligned	arrayZipUnaligned(arr1, arr2, ..., arrN)
+array_position	array_position(array, element)
+array_remove	alias of arrayRemove
+array_to_string	alias of arrayStringConcat
+array_union	alias of arrayUnion
+ascii	ascii(s)
+asin	asin(x)
+asinh	asinh(x)
+assignCentroid	assignCentroid(vec, centroids | dict_name)
+assumeNotNull	assumeNotNull(x)
+atan	atan(x)
+atan2	atan2(y, x)
+atanh	atanh(x)
+authUser	alias of authenticatedUser
+authenticatedUser	authenticatedUser()
+avg2	avg2(x1, x2])
+bar	bar(x, min, max[, width])
+base32Decode	base32Decode(encoded)
+base32Encode	base32Encode(plaintext)
+base58Decode	base58Decode(encoded[, expected_size])
+base58Encode	base58Encode(plaintext)
+base64Decode	base64Decode(encoded)
+base64Encode	base64Encode(plaintext)
+base64URLDecode	base64URLDecode(encoded)
+base64URLEncode	base64URLEncode(plaintext)
+basename	basename(expr)
+bech32Decode	bech32Decode(address[, 'raw'])
+bech32Encode	bech32Encode(hrp, data[, witver | 'bech32' | 'bech32m'])
+bin	bin(arg)
+bitAnd	bitAnd(a, b)
+bitCount	bitCount(x)
+bitHammingDistance	bitHammingDistance(x, y)
+bitNot	bitNot(a)
+bitOr	bitOr(a, b)
+bitPositionsToArray	bitPositionsToArray(arg)
+bitRotateLeft	bitRotateLeft(a, N)
+bitRotateRight	bitRotateRight(a, N)
+bitShiftLeft	bitShiftLeft(a, N)
+bitShiftRight	bitShiftRight(a, N)
+bitSlice	bitSlice(s, offset[, length])
+bitTest	bitTest(a, i)
+bitTestAll	bitTestAll(a, index1[, index2, ... , indexN])
+bitTestAny	bitTestAny(a, index1[, index2, ... , indexN])
+bitXor	bitXor(a, b)
+bitmapAnd	bitmapAnd(bitmap1, bitmap2)
+bitmapAndCardinality	bitmapAndCardinality(bitmap1, bitmap2)
+bitmapAndnot	bitmapAndnot(bitmap1, bitmap2)
+bitmapAndnotCardinality	bitmapAndnotCardinality(bitmap1, bitmap2)
+bitmapBuild	bitmapBuild(array)
+bitmapCardinality	bitmapCardinality(bitmap)
+bitmapContains	bitmapContains(bitmap, value)
+bitmapHasAll	bitmapHasAll(bitmap1, bitmap2)
+bitmapHasAny	bitmapHasAny(bitmap1, bitmap2)
+bitmapMax	bitmapMax(bitmap)
+bitmapMin	bitmapMin(bitmap)
+bitmapOr	bitmapOr(bitmap1, bitmap2)
+bitmapOrCardinality	bitmapOrCardinality(bitmap1, bitmap2)
+bitmapSubsetInRange	bitmapSubsetInRange(bitmap, start, end)
+bitmapSubsetLimit	bitmapSubsetLimit(bitmap, range_start, cardinality_limit)
+bitmapToArray	bitmapToArray(bitmap)
+bitmapTransform	bitmapTransform(bitmap, from_array, to_array)
+bitmapXor	bitmapXor(bitmap1, bitmap2)
+bitmapXorCardinality	bitmapXorCardinality(bitmap1, bitmap2)
+bitmaskToArray	bitmaskToArray(num)
+bitmaskToList	bitmaskToList(num)
+bitwise_and	alias of bitAnd
+bitwise_or	alias of bitOr
+bitwise_xor	alias of bitXor
+blockNumber	blockNumber()
+blockSerializedSize	blockSerializedSize(x1[, x2[, ...]])
+blockSize	blockSize()
+buildId	buildId()
+byteHammingDistance	byteHammingDistance(s1, s2)
+byteSize	byteSize(arg1[, arg2, ...])
+byteSlice	alias of substring
+byteSwap	byteSwap(x)
+caseFoldUTF8	caseFoldUTF8(str)
+caseWithExpr	alias of caseWithExpression
+caseWithExpression	
+caseWithoutExpr	alias of multiIf
+caseWithoutExpression	alias of multiIf
+cbrt	cbrt(x)
+ceil	ceiling(x[, N])
+ceiling	alias of ceil
+changeDay	changeDay(date_or_datetime, value)
+changeHour	changeHour(date_or_datetime, value)
+changeMinute	changeMinute(date_or_datetime, value)
+changeMonth	changeMonth(date_or_datetime, value)
+changeSecond	changeSecond(date_or_datetime, value)
+changeYear	changeYear(date_or_datetime, value)
+char	char(num1[, num2[, ...]])
+cityHash64	cityHash64(arg1[, arg2, ...])
+clamp	clamp(value, min, max)
+coalesce	coalesce(x[, y, ...])
+colorOKLABToSRGB	colorOKLABToSRGB(tuple [, gamma])
+colorOKLCHToSRGB	colorOKLCHToSRGB(tuple [, gamma])
+colorSRGBToOKLAB	colorSRGBToOKLAB(tuple[, gamma])
+colorSRGBToOKLCH	colorSRGBToOKLCH(tuple[, gamma])
+compareSubstrings	compareSubstrings(s1, s2, s1_offset, s2_offset, num_bytes)
+concat	concat([s1, s2, ...])
+concatAssumeInjective	concatAssumeInjective([s1, s2, ...])
+concatWithSeparator	concatWithSeparator(sep[, exp1, exp2, ...])
+concatWithSeparatorAssumeInjective	concatWithSeparatorAssumeInjective(sep[, exp1, exp2, ... ])
+concat_ws	alias of concatWithSeparator
+connectionId	connectionId()
+connection_id	alias of connectionID
+conv	conv(number, from_base, to_base)
+convertCharset	convertCharset(s, from, to)
+cos	cos(x)
+cosh	cosh(x)
+cosineDistance	cosineDistance(vector1, vector2)
+cosineDistanceTransposed	cosineDistanceTransposed(vector1, vector2, p[, used_dims])
+cosineDistanceTransposedQuantized	cosineDistanceTransposedQuantized(vectors, reference, p[, used_dims])
+countDigits	countDigits(x)
+countEqual	countEqual(arr, x)
+countMatches	countMatches(haystack, pattern)
+countMatchesCaseInsensitive	countMatchesCaseInsensitive(haystack, pattern)
+countSubstrings	countSubstrings(haystack, needle[, start_pos])
+countSubstringsCaseInsensitive	countSubstringsCaseInsensitive(haystack, needle[, start_pos])
+countSubstringsCaseInsensitiveUTF8	countSubstringsCaseInsensitiveUTF8(haystack, needle[, start_pos])
+curdate	alias of today
+currentDatabase	currentDatabase()
+currentHandler	currentHandler()
+currentProfiles	currentProfiles()
+currentQueryID	currentQueryID()
+currentRequestURL	currentRequestURL()
+currentRoles	currentRoles()
+currentSchemas	currentSchemas(bool)
+currentUser	currentUser()
+current_database	alias of currentDatabase
+current_date	alias of today
+current_query_id	alias of currentQueryID
+current_schema	alias of currentDatabase
+current_schemas	alias of currentSchemas
+current_setting	current_setting(name [, missing_ok])
+current_timestamp	alias of now
+current_timezone	alias of timezone
+current_user	alias of currentUser
+cutFragment	cutFragment(url)
+cutIPv6	cutIPv6(x, bytesToCutForIPv6, bytesToCutForIPv4)
+cutQueryString	cutQueryString(url)
+cutQueryStringAndFragment	cutQueryStringAndFragment(url)
+cutToFirstSignificantSubdomain	cutToFirstSignificantSubdomain(url)
+cutToFirstSignificantSubdomainCustom	cutToFirstSignificantSubdomainCustom(url, tld_list_name)
+cutToFirstSignificantSubdomainCustomRFC	cutToFirstSignificantSubdomainCustomRFC(url, tld_list_name)
+cutToFirstSignificantSubdomainCustomWithWWW	cutToFirstSignificantSubdomainCustomWithWWW(url, tld_list_name)
+cutToFirstSignificantSubdomainCustomWithWWWRFC	cutToFirstSignificantSubdomainCustomWithWWWRFC(url, tld_list_name)
+cutToFirstSignificantSubdomainRFC	cutToFirstSignificantSubdomainRFC(url)
+cutToFirstSignificantSubdomainWithWWW	cutToFirstSignificantSubdomainWithWWW(url)
+cutToFirstSignificantSubdomainWithWWWRFC	cutToFirstSignificantSubdomainWithWWWRFC(url)
+cutURLParameter	cutURLParameter(url, name)
+cutWWW	cutWWW(url)
+damerauLevenshteinDistance	damerauLevenshteinDistance(s1, s2)
+dateDiff	dateDiff(unit, startdate, enddate[, timezone])
+dateName	dateName(date_part, date[, timezone])
+dateTime64ToSnowflakeID	dateTime64ToSnowflakeID(value[, epoch])
+dateTimeToSnowflakeID	dateTimeToSnowflakeID(value[, epoch])
+dateTimeToUUIDv7	dateTimeToUUIDv7(value)
+dateTrunc	dateTrunc(unit, datetime[, timezone])
+date_bin	alias of toStartOfInterval
+date_diff	alias of dateDiff
+decodeHTMLComponent	decodeHTMLComponent(s)
+decodeQuotedPrintable	decodeQuotedPrintable(s)
+decodeURLComponent	decodeURLComponent(url)
+decodeURLFormComponent	decodeURLFormComponent(url)
+decodeXMLComponent	decodeXMLComponent(s)
+decrypt	decrypt(mode, ciphertext, key[, iv, aad])
+defaultProfiles	defaultProfiles()
+defaultRoles	defaultRoles()
+defaultValueOfArgumentType	defaultValueOfArgumentType(expression)
+defaultValueOfTypeName	defaultValueOfTypeName(type)
+degrees	degrees(x)
+demangle	demangle(symbol)
+dequantizeInt8ToBFloat16	dequantizeInt8ToBFloat16(x)
+detectLanguage	detectLanguage(s)
+detectLanguageMixed	detectLanguageMixed(s)
+dictGet	dictGet('dict_name', attr_names, id_expr)
+dictGetAll	dictGetAll(dict_name, attr_names, id_expr[, limit])
+dictGetChildren	dictGetChildren(dict_name, key)
+dictGetDate	dictGetDate(dict_name, attr_name, id_expr)
+dictGetDateOrDefault	dictGetDateOrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetDateTime	dictGetDateTime(dict_name, attr_name, id_expr)
+dictGetDateTimeOrDefault	dictGetDateTimeOrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetDescendants	dictGetDescendants(dict_name, key, level)
+dictGetFloat32	dictGetFloat32(dict_name, attr_name, id_expr)
+dictGetFloat32OrDefault	dictGetFloat32OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetFloat64	dictGetFloat64(dict_name, attr_name, id_expr)
+dictGetFloat64OrDefault	dictGetFloat64OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetHierarchy	dictGetHierarchy(dict_name, key)
+dictGetIPv4	dictGetIPv4(dict_name, attr_name, id_expr)
+dictGetIPv4OrDefault	dictGetIPv4OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetIPv6	dictGetIPv6(dict_name, attr_name, id_expr)
+dictGetIPv6OrDefault	dictGetIPv6OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetInt16	dictGetInt16(dict_name, attr_name, id_expr)
+dictGetInt16OrDefault	dictGetInt16OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetInt32	dictGetInt32(dict_name, attr_name, id_expr)
+dictGetInt32OrDefault	dictGetInt32OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetInt64	dictGetInt64(dict_name, attr_name, id_expr)
+dictGetInt64OrDefault	dictGetInt64OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetInt8	dictGetInt8(dict_name, attr_name, id_expr)
+dictGetInt8OrDefault	dictGetInt8OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetKeys	dictGetKeys('dict_name', 'attr_name', value_expr)
+dictGetOrDefault	dictGetOrDefault('dict_name', attr_names, id_expr, default_value)
+dictGetOrNull	dictGetOrNull('dict_name', 'attr_name', id_expr)
+dictGetRoot	dictGetRoot(dict_name, key)
+dictGetString	dictGetString(dict_name, attr_name, id_expr)
+dictGetStringOrDefault	dictGetStringOrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetUInt16	dictGetUInt16(dict_name, attr_name, id_expr)
+dictGetUInt16OrDefault	dictGetUInt16OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetUInt32	dictGetUInt32(dict_name, attr_name, id_expr)
+dictGetUInt32OrDefault	dictGetUInt32OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetUInt64	dictGetUInt64(dict_name, attr_name, id_expr)
+dictGetUInt64OrDefault	dictGetUInt64OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetUInt8	dictGetUInt8(dict_name, attr_name, id_expr)
+dictGetUInt8OrDefault	dictGetUInt8OrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictGetUUID	dictGetUUID(dict_name, attr_name, id_expr)
+dictGetUUIDOrDefault	dictGetUUIDOrDefault(dict_name, attr_name, id_expr, default_value_expr)
+dictHas	dictHas('dict_name', id_expr)
+dictIsIn	dictIsIn(dict_name, child_id_expr, ancestor_id_expr)
+digits	digits(n, offset[, length])
+displayName	displayName()
+distanceCosine	alias of cosineDistance
+distanceCosineTransposed	alias of cosineDistanceTransposed
+distanceL1	alias of L1Distance
+distanceL2	alias of L2Distance
+distanceL2Squared	alias of L2SquaredDistance
+distanceL2Transposed	alias of L2DistanceTransposed
+distanceLinf	alias of LinfDistance
+distanceLp	alias of LpDistance
+divide	divide(x, y)
+divideDecimal	divideDecimal(x, y[, result_scale])
+divideExact	divideExact(x, y)
+divideOrNull	divideOrNull(x, y)
+domain	domain(url)
+domainRFC	domainRFC(url)
+domainWithoutWWW	domainWithoutWWW(url)
+domainWithoutWWWRFC	domainWithoutWWWRFC(url)
+dotProduct	dotProduct(vector1, vector2)
+dotProductTransposed	dotProductTransposed(vector1, vector2, p[, used_dims])
+dotProductTransposedQuantized	dotProductTransposedQuantized(vectors, reference, p[, used_dims])
+dumpColumnStructure	dumpColumnStructure(x)
+dynamicElement	dynamicElement(dynamic, type_name)
+dynamicType	dynamicType(dynamic)
+e	e()
+editDistance	editDistance(s1, s2)
+editDistanceRatio	editDistanceRatio(s1, s2)
+editDistanceRatioUTF8	editDistanceRatioUTF8(s1, s2)
+editDistanceUTF8	editDistanceUTF8(s1, s2)
+empty	empty(arr)
+emptyArrayDate	emptyArrayDate()
+emptyArrayDateTime	emptyArrayDateTime()
+emptyArrayFloat32	emptyArrayFloat32()
+emptyArrayFloat64	emptyArrayFloat64()
+emptyArrayInt16	emptyArrayInt16()
+emptyArrayInt32	emptyArrayInt32()
+emptyArrayInt64	emptyArrayInt64()
+emptyArrayInt8	emptyArrayInt8()
+emptyArrayString	emptyArrayString()
+emptyArrayToSingle	emptyArrayToSingle(arr)
+emptyArrayUInt16	emptyArrayUInt16()
+emptyArrayUInt32	emptyArrayUInt32()
+emptyArrayUInt64	emptyArrayUInt64()
+emptyArrayUInt8	emptyArrayUInt8()
+enabledProfiles	enabledProfiles()
+enabledRoles	enabledRoles()
+encodeQuotedPrintable	encodeQuotedPrintable(s)
+encodeURLComponent	encodeURLComponent(url)
+encodeURLFormComponent	encodeURLFormComponent(url)
+encodeXMLComponent	encodeXMLComponent(s)
+encrypt	encrypt(mode, plaintext, key[, iv, aad])
+endsWith	endsWith(s, suffix)
+endsWithCaseInsensitive	endsWithCaseInsensitive(s, suffix)
+endsWithCaseInsensitiveUTF8	endsWithCaseInsensitiveUTF8(s, suffix)
+endsWithUTF8	endsWithUTF8(s, suffix)
+ends_with	alias of endsWith
+equals	equals(a, b)
+erf	erf(x)
+erfc	erfc(x)
+errorCodeToName	errorCodeToName(error_code)
+evalMLMethod	evalMLMethod(model, x1[, x2, ...])
+exp	exp(x)
+exp10	exp10(x)
+exp2	exp2(x)
+exteriorRing	exteriorRing(polygon)
+extract	extract(haystack, pattern)
+extractAll	extractAll(haystack, pattern)
+extractAllGroups	alias of extractAllGroupsVertical
+extractAllGroupsHorizontal	extractAllGroupsHorizontal(s, regexp)
+extractAllGroupsVertical	extractAllGroupsVertical(s, regexp)
+extractGroups	extractGroups(s, regexp)
+extractKeyValuePairs	extractKeyValuePairs(data, [key_value_delimiter], [pair_delimiter], [quoting_character], [unexpected_quoting_character_strategy])
+extractKeyValuePairsWithEscaping	extractKeyValuePairsWithEscaping(data, [key_value_delimiter], [pair_delimiter], [quoting_character], [unexpected_quoting_character_strategy])
+extractTextFromHTML	extractTextFromHTML(html)
+extractURLParameter	extractURLParameter(url, name)
+extractURLParameterNames	extractURLParameterNames(url)
+extractURLParameters	extractURLParameters(url)
+factorial	factorial(n)
+farmFingerprint64	farmFingerprint64(arg1[, arg2, ...])
+farmHash64	farmHash64(arg1[, arg2, ...])
+file	file(path[, default])
+filesystemAvailable	filesystemAvailable([disk_name])
+filesystemCapacity	filesystemCapacity([disk_name])
+filesystemUnreserved	filesystemUnreserved([disk_name])
+finalizeAggregation	finalizeAggregation(state)
+financialInternalRateOfReturn	financialInternalRateOfReturn(cashflows[, guess])
+financialInternalRateOfReturnExtended	financialInternalRateOfReturnExtended(cashflow, date [, guess, daycount])
+financialNetPresentValue	financialNetPresentValue(rate, cashflows[, start_from_zero])
+financialNetPresentValueExtended	financialNetPresentValueExtended(rate, cashflows, dates[, daycount])
+firstLine	firstLine(s)
+firstNonDefault	firstNonDefault(arg1[, arg2[ ...]])
+firstSignificantSubdomain	firstSignificantSubdomain(url)
+firstSignificantSubdomainCustom	firstSignificantSubdomainCustom(url, tld_list_name)
+firstSignificantSubdomainCustomRFC	firstSignificantSubdomainCustomRFC(url, tld_list_name)
+firstSignificantSubdomainRFC	firstSignificantSubdomainRFC(url)
+flatten	alias of arrayFlatten
+flattenTuple	flattenTuple(input)
+flipCoordinates	flipCoordinates(geometry)
+floor	floor(x[, N])
+format	format(pattern, s0[, s1, ...])
+formatDateTime	formatDateTime(datetime, format[, timezone])
+formatDateTimeInJodaSyntax	formatDateTimeInJodaSyntax(datetime, format[, timezone])
+formatQuery	formatQuery(query)
+formatQueryFromJSON	formatQueryFromJSON(json[, original_query])
+formatQueryOrNull	formatQueryOrNull(query)
+formatQuerySingleLine	formatQuerySingleLine(query)
+formatQuerySingleLineOrNull	formatQuerySingleLineOrNull(query)
+formatReadableDecimalSize	formatReadableDecimalSize(value[, precision])
+formatReadableQuantity	formatReadableQuantity(value[, precision])
+formatReadableSize	formatReadableSize(value[, precision])
+formatReadableTimeDelta	formatReadableTimeDelta(column[, maximum_unit, minimum_unit])
+formatRow	formatRow(format, x, y, ...)
+formatRowNoNewline	formatRowNoNewline(format, x, y, ...)
+format_type	format_type(type_oid, typemod)
+fragment	fragment(url)
+fromDaysSinceYearZero	fromDaysSinceYearZero(days)
+fromDaysSinceYearZero32	fromDaysSinceYearZero32(days)
+fromModifiedJulianDay	fromModifiedJulianDay(day)
+fromModifiedJulianDayOrNull	fromModifiedJulianDayOrNull(day)
+fromUTCTimestamp	fromUTCTimestamp(datetime, time_zone)
+fromUnixTimestamp	fromUnixTimestamp(timestamp)
+fromUnixTimestamp64Micro	fromUnixTimestamp64Micro(value[, timezone])
+fromUnixTimestamp64Milli	fromUnixTimestamp64Milli(value[, timezone])
+fromUnixTimestamp64Nano	fromUnixTimestamp64Nano(value[, timezone])
+fromUnixTimestamp64Second	fromUnixTimestamp64Second(value[, timezone])
+fromUnixTimestampInJodaSyntax	fromUnixTimestampInJodaSyntax(timestamp)
+from_base32	alias of base32Decode
+from_base64url	alias of base64URLDecode
+from_hex	alias of unhex
+from_utc_timestamp	alias of fromUTCTimestamp
+fullHostName	alias of FQDN
+fuzzBits	fuzzBits(s, p)
+fuzzQuery	fuzzQuery(query)
+gccMurmurHash	gccMurmurHash(arg1[, arg2, ...])
+gcd	gcd(x, y)
+generateRandomStructure	generateRandomStructure([number_of_columns, seed])
+generateSerialID	generateSerialID(series_identifier[, start_value])
+generateSnowflakeID	generateSnowflakeID([expr, [machine_id]])
+generateULID	generateULID([x])
+generateUUIDv4	generateUUIDv4([expr])
+generateUUIDv7	generateUUIDv7([expr])
+geoDistance	geoDistance(lon1Deg, lat1Deg, lon2Deg, lat2Deg)
+geoToH3	geoToH3(lat, lon, resolution)
+geoToMGRS	geoToMGRS(longitude, latitude[, precision])
+geoToS2	geoToS2(lon, lat)
+geoToUTM	geoToUTM(longitude, latitude[, zone])
+geohashDecode	geohashDecode(hash_str)
+geohashEncode	geohashEncode(longitude, latitude, [precision])
+geohashesInBox	geohashesInBox(longitude_min, latitude_min, longitude_max, latitude_max, precision)
+geometryIntersectCartesian	geometryIntersectCartesian(geometry1, geometry2)
+geometryIntersectSpherical	geometryIntersectSpherical(geometry1, geometry2)
+getClientHTTPHeader	getClientHTTPHeader(name)
+getMacro	getMacro(name)
+getMaxTableNameLengthForDatabase	getMaxTableNameLengthForDatabase(database_name)
+getMergeTreeSetting	getMergeTreeSetting(setting_name)
+getOSKernelVersion	getOSKernelVersion()
+getQueryProfileEvent	getQueryProfileEvent(event_name)
+getServerPort	getServerPort(port_name)
+getServerSetting	getServerSetting(setting_name')
+getSetting	getSetting(setting_name)
+getSettingOrDefault	getSettingOrDefault(setting_name, default_value)
+getSizeOfEnumType	getSizeOfEnumType(x)
+getSubcolumn	getSubcolumn(nested_value, subcolumn_name)
+getTypeSerializationStreams	getTypeSerializationStreams(col)
+globalIn	globalIn(x, set)
+globalInIgnoreSet	globalIn(x, set)
+globalNotIn	globalNotIn(x, set)
+globalNotInIgnoreSet	globalNotIn(x, set)
+globalNotNullIn	globalNotNullIn(x, set)
+globalNotNullInIgnoreSet	globalNotNullIn(x, set)
+globalNullIn	globalNullIn(x, set)
+globalNullInIgnoreSet	globalNullIn(x, set)
+globalVariable	globalVariable(name)
+greatCircleAngle	greatCircleAngle(lon1Deg, lat1Deg, lon2Deg, lat2Deg)
+greatCircleDistance	greatCircleDistance(lon1Deg, lat1Deg, lon2Deg, lat2Deg)
+greater	greater(a, b)
+greaterOrEquals	greaterOrEquals(a, b)
+greatest	greatest(x1[, x2, ...])
+h3CellAreaM2	h3CellAreaM2(index)
+h3CellAreaRads2	h3CellAreaRads2(index)
+h3Distance	h3Distance(start, end)
+h3EdgeAngle	h3EdgeAngle(resolution)
+h3EdgeLengthKm	h3EdgeLengthKm(resolution)
+h3EdgeLengthM	h3EdgeLengthM(resolution)
+h3ExactEdgeLengthKm	h3ExactEdgeLengthKm(index)
+h3ExactEdgeLengthM	h3ExactEdgeLengthM(index)
+h3ExactEdgeLengthRads	h3ExactEdgeLengthRads(index)
+h3GetBaseCell	h3GetBaseCell(index)
+h3GetDestinationIndexFromUnidirectionalEdge	h3GetDestinationIndexFromUnidirectionalEdge(edge)
+h3GetFaces	h3GetFaces(index)
+h3GetIndexesFromUnidirectionalEdge	h3GetIndexesFromUnidirectionalEdge(edge)
+h3GetOriginIndexFromUnidirectionalEdge	h3GetOriginIndexFromUnidirectionalEdge(edge)
+h3GetPentagonIndexes	h3GetPentagonIndexes(resolution)
+h3GetRes0Indexes	h3GetRes0Indexes()
+h3GetResolution	h3GetResolution(index)
+h3GetUnidirectionalEdge	h3GetUnidirectionalEdge(origin, destination)
+h3GetUnidirectionalEdgeBoundary	h3GetUnidirectionalEdgeBoundary(index)
+h3GetUnidirectionalEdgesFromHexagon	h3GetUnidirectionalEdgesFromHexagon(index)
+h3HexAreaKm2	h3HexAreaKm2(resolution)
+h3HexAreaM2	h3HexAreaM2(resolution)
+h3HexRing	h3HexRing(index, k)
+h3IndexesAreNeighbors	h3IndexesAreNeighbors(index1, index2)
+h3IsPentagon	h3IsPentagon(index)
+h3IsResClassIII	h3IsResClassIII(index)
+h3IsValid	h3IsValid(h3index)
+h3Line	h3Line(start, end)
+h3NumHexagons	h3NumHexagons(resolution)
+h3PointDistKm	h3PointDistKm(lat1, lon1, lat2, lon2)
+h3PointDistM	h3PointDistM(lat1, lon1, lat2, lon2)
+h3PointDistRads	h3PointDistRads(lat1, lon1, lat2, lon2)
+h3PolygonToCells	h3PolygonToCells(geometry, resolution)
+h3PolygonToCellsWithContainment	h3PolygonToCellsWithContainment(geometry, resolution, flags)
+h3ToCenterChild	h3ToCenterChild(index, resolution)
+h3ToChildren	h3ToChildren(index, resolution)
+h3ToGeo	h3ToGeo(h3Index)
+h3ToGeoBoundary	h3ToGeoBoundary(h3Index)
+h3ToParent	h3ToParent(index, resolution)
+h3ToString	h3ToString(index)
+h3UnidirectionalEdgeIsValid	h3UnidirectionalEdgeIsValid(index)
+h3kRing	h3kRing(h3index, k)
+halfMD5	halfMD5(arg1[, arg2, ..., argN])
+has	has(haystack, needle)
+hasAll	hasAll(set, subset)
+hasAllToken	alias of hasAllTokens
+hasAllTokens	hasAllTokens(input, needles[, tokenizer])
+hasAny	hasAny(arr_x, arr_y)
+hasAnyToken	alias of hasAnyTokens
+hasAnyTokens	hasAnyTokens(input, needles[, tokenizer])
+hasColumnInTable	hasColumnInTable(database, table, column)
+hasPhrase	hasPhrase(input, phrase[, tokenizer])
+hasSubsequence	hasSubsequence(haystack, needle)
+hasSubsequenceCaseInsensitive	hasSubsequenceCaseInsensitive(haystack, needle)
+hasSubsequenceCaseInsensitiveUTF8	hasSubsequenceCaseInsensitiveUTF8(haystack, needle)
+hasSubsequenceUTF8	hasSubsequenceUTF8(haystack, needle)
+hasSubstr	hasSubstr(arr1, arr2)
+hasThreadFuzzer	hasThreadFuzzer()
+hasToken	hasToken(haystack, token)
+hasTokenCaseInsensitive	hasTokenCaseInsensitive(haystack, needle)
+hasTokenCaseInsensitiveOrNull	hasTokenCaseInsensitiveOrNull(haystack, needle)
+hasTokenOrNull	hasTokenOrNull(haystack, token)
+hex	hex(arg)
+highlight	highlight(haystack, needles[, open_tag, close_tag])
+highlightQuery	highlightQuery(query)
+hilbertDecode	hilbertDecode(tuple_size, code)
+hilbertEncode	-- Simplified mode
+hiveHash	hiveHash(arg)
+hop	hop(time_attr, hop_interval, window_interval[, timezone])
+hopEnd	hopEnd(time_attr, hop_interval, window_interval[, timezone])
+hopStart	hopStart(time_attr, hop_interval, window_interval[, timezone])
+hostName	hostName()
+hostname	alias of hostName
+hypot	hypot(x, y)
+icebergBucket	icebergBucket(N, value)
+icebergDay	icebergDay(value)
+icebergHash	icebergHash(value)
+icebergHour	icebergHour(value)
+icebergMonth	icebergMonth(value)
+icebergTruncate	icebergTruncate(N, value)
+icebergYear	icebergYear(value)
+identity	identity(x)
+idnaDecode	idnaDecode(s)
+idnaEncode	idnaEncode(s)
+if	if(cond, then, else)
+ifNotFinite	ifNotFinite(x,y)
+ifNull	ifNull(x, alt)
+ignore	ignore(x)
+ilike	ilike(haystack, pattern[, escape_character])
+in	in(x, set)
+inIgnoreSet	in(x, set)
+indexHint	indexHint(expression)
+indexOf	indexOf(arr, x)
+indexOfAssumeSorted	indexOfAssumeSorted(arr, x)
+initcap	initcap(s)
+initcapUTF8	initcapUTF8(s)
+initialQueryID	initialQueryID()
+initialQueryStartTime	initialQueryStartTime()
+initial_query_id	alias of initialQueryID
+initial_query_start_time	alias of initialQueryStartTime
+initializeAggregation	initializeAggregation(aggregate_function, arg1[, arg2, ...])
+instr	alias of positionCaseInsensitive
+intDiv	intDiv(x, y)
+intDivOrNull	intDivOrNull(x, y)
+intDivOrZero	intDivOrZero(a, b)
+intExp10	intExp10(x)
+intExp2	intExp2(x)
+intHash32	intHash32(arg)
+intHash64	intHash64(int)
+interiorRingN	interiorRingN(polygon, n)
+ipcryptDecrypt	ipcryptDecrypt(encrypted_ip, key)
+ipcryptEncrypt	ipcryptEncrypt(ip, key)
+ipcryptPrefixDecrypt	ipcryptPrefixDecrypt(encrypted_ip, key)
+ipcryptPrefixEncrypt	ipcryptPrefixEncrypt(ip, key)
+isASCII	alias of isValidASCII
+isConstant	isConstant(x)
+isDecimalOverflow	isDecimalOverflow(value[, precision])
+isDistinctFrom	isDistinctFrom(x, y)
+isDynamicElementInSharedData	isDynamicElementInSharedData(dynamic)
+isFinite	isFinite(x)
+isIPAddressInRange	isIPAddressInRange(address, prefix)
+isIPv4String	isIPv4String(string)
+isIPv6String	isIPv6String(string)
+isInfinite	isInfinite(x)
+isMergeTreePartCoveredBy	isMergeTreePartCoveredBy(nested_part, covering_part)
+isNaN	isNaN(x)
+isNotDistinctFrom	isNotDistinctFrom(x, y)
+isNotNull	isNotNull(x)
+isNull	isNull(x)
+isNullable	isNullable(x)
+isPrime	isPrime(n)
+isProbablePrime	isProbablePrime(n[, rounds])
+isValidASCII	isValidASCII(str)
+isValidJSON	isValidJSON(json)
+isValidUTF8	isValidUTF8(s)
+isZeroOrNull	isZeroOrNull(x)
+is_finite	alias of isFinite
+is_infinite	alias of isInfinite
+is_nan	alias of isNaN
+jaroSimilarity	jaroSimilarity(s1, s2)
+jaroWinklerSimilarity	jaroWinklerSimilarity(s1, s2)
+javaHash	javaHash(arg)
+javaHashUTF16LE	javaHashUTF16LE(arg)
+joinGet	joinGet(join_storage_table_name, value_column, join_keys)
+joinGetOrNull	joinGetOrNull(join_storage_table_name, value_column, join_keys)
+jsonMergePatch	alias of JSONMergePatch
+jumpConsistentHash	jumpConsistentHash(key, buckets)
+kafkaMurmurHash	kafkaMurmurHash(arg1[, arg2, ...])
+keccak256	keccak256(message)
+kostikConsistentHash	kostikConsistentHash(input, n)
+kqlBin	kqlBin(value, roundTo)
+kqlBinAt	kqlBinAt(value, binSize, fixedPoint)
+kqlDateTimeBinAt	kqlDateTimeBinAt(value, binSize, fixedPoint)
+kqlDivide	kqlDivide(x, y)
+kqlMultiply	kqlMultiply(x, y)
+kqlParameterCast	kqlParameterCast(value, type, parameter)
+kqlRangeCount	kqlRangeCount(from, to, step)
+kqlToTimespan	kqlToTimespan(x)
+lcase	alias of lower
+lcm	lcm(x, y)
+least	least(x1[, x2, ...])
+left	left(s, offset)
+leftPad	leftPad(string, length[, pad_string])
+leftPadUTF8	leftPadUTF8(string, length[, pad_string])
+leftUTF8	leftUTF8(s, offset)
+lemmatize	lemmatize(lang, word)
+length	length(x)
+lengthCartesian	lengthCartesian(geometry)
+lengthSpherical	lengthSpherical(geometry)
+lengthSpheroid	lengthSpheroid(geometry)
+lengthUTF8	lengthUTF8(s)
+less	less(a, b)
+lessOrEquals	lessOrEquals(a, b)
+levenshteinDistance	alias of editDistance
+levenshteinDistanceUTF8	alias of editDistanceUTF8
+levenshteinRatio	alias of editDistanceRatio
+levenshteinRatioUTF8	alias of editDistanceRatioUTF8
+levenshtein_distance	alias of editDistanceUTF8
+lgamma	lgamma(x)
+like	like(haystack, pattern[, escape_character])
+ln	alias of log
+localtime	localtime()
+localtimestamp	alias of now
+locate	locate(needle, haystack[, start_pos])
+log	log(x)
+log10	log10(x)
+log1p	log1p(x)
+log2	log2(x)
+logTrace	logTrace(message)
+lowCardinalityIndices	lowCardinalityIndices(col)
+lowCardinalityKeys	lowCardinalityKeys(col)
+lower	lower(s)
+lowerUTF8	lowerUTF8(input)
+lpad	alias of leftPad
+ltrim	alias of trimLeft
+makeDate	makeDate(year, month, day)
+makeDate32	makeDate32(year, month, day)
+makeDateTime	makeDateTime(year, month, day, hour, minute, second[, timezone])
+makeDateTime64	makeDateTime64(year, month, day, hour, minute, second[, fraction[, precision[, timezone]]])
+map	map(key1, value1[, key2, value2, ...])
+mapAdd	mapAdd(arg1[, arg2, ...])
+mapAll	mapAll([func,] map)
+mapApply	mapApply(func, map)
+mapConcat	mapConcat(maps)
+mapContains	alias of mapContainsKey
+mapContainsKey	mapContainsKey(map, key)
+mapContainsKeyLike	mapContainsKeyLike(map, pattern)
+mapContainsKeyValue	mapContainsKeyValue(map, key, value)
+mapContainsValue	mapContainsValue(map, value)
+mapContainsValueLike	mapContainsValueLike(map, pattern)
+mapEntries	mapEntries(map)
+mapExists	mapExists([func,] map)
+mapExtractKeyLike	mapExtractKeyLike(map, pattern)
+mapExtractValueLike	mapExtractValueLike(map, pattern)
+mapFilter	mapFilter(func, map)
+mapFromArrays	mapFromArrays(keys, values)
+mapFromString	alias of extractKeyValuePairs
+mapKeys	mapKeys(map)
+mapPartialReverseSort	mapPartialReverseSort([func,] limit, map)
+mapPartialSort	mapPartialSort([func,] limit, map)
+mapPopulateSeries	mapPopulateSeries(map[, max]) | mapPopulateSeries(keys, values[, max])
+mapRemove	mapRemove(map, key)
+mapReverseSort	mapReverseSort([func,] map)
+mapSort	mapSort([func,] map)
+mapSubtract	mapSubtract(arg1[, arg2, ...])
+mapUpdate	mapUpdate(map1, map2)
+mapValues	mapValues(map)
+map_keys	alias of mapKeys
+map_values	alias of mapValues
+match	match(haystack, pattern)
+matchCaseInsensitive	matchCaseInsensitive(haystack, pattern)
+matchPhrase	alias of hasPhrase
+materialize	materialize(x)
+max2	max2(x, y)
+mergeTreePartInfo	mergeTreePartInfo(part_name)
+metroHash64	metroHash64(arg1[, arg2, ...])
+mid	alias of substring
+midpoint	midpoint(x1[, x2, ...])
+min2	min2(x, y)
+minSampleSizeContinous	alias of minSampleSizeContinuous
+minSampleSizeContinuous	minSampleSizeContinuous(baseline, sigma, mde, power, alpha)
+minSampleSizeConversion	minSampleSizeConversion(baseline, mde, power, alpha)
+minus	minus(x, y)
+mismatches	alias of byteHammingDistance
+mod	alias of modulo
+modOrNull	alias of moduloOrNull
+modulo	modulo(a, b)
+moduloLegacy	moduloLegacy(a, b)
+moduloOrNull	moduloOrNull(x, y)
+moduloOrZero	moduloOrZero(a, b)
+monthName	monthName(datetime)
+mortonDecode	-- Simple mode
+mortonEncode	-- Simplified mode
+multiFuzzyMatchAllIndices	multiFuzzyMatchAllIndices(haystack, distance, [pattern1, pattern2, ..., patternN])
+multiFuzzyMatchAny	multiFuzzyMatchAny(haystack, distance, [pattern1, pattern2, ..., patternN])
+multiFuzzyMatchAnyIndex	multiFuzzyMatchAnyIndex(haystack, distance, [pattern1, pattern2, ..., patternn])
+multiIf	multiIf(cond_1, then_1, cond_2, then_2, ..., else)
+multiMatchAllIndices	multiMatchAllIndices(haystack, [pattern1, pattern2, ..., patternn])
+multiMatchAny	multiMatchAny(haystack, pattern1[, pattern2, ...])
+multiMatchAnyIndex	multiMatchAnyIndex(haystack, [pattern1, pattern2, ..., patternn])
+multiSearchAllPositions	multiSearchAllPositions(haystack, needle1[, needle2, ...])
+multiSearchAllPositionsCaseInsensitive	multiSearchAllPositionsCaseInsensitive(haystack, needle1[, needle2, ...])
+multiSearchAllPositionsCaseInsensitiveUTF8	multiSearchAllPositionsCaseInsensitiveUTF8(haystack, [needle1, needle2, ..., needleN])
+multiSearchAllPositionsUTF8	multiSearchAllPositionsUTF8(haystack, needle1[, needle2, ...])
+multiSearchAny	multiSearchAny(haystack, needle1[, needle2, ...])
+multiSearchAnyCaseInsensitive	multiSearchAnyCaseInsensitive(haystack, [needle1, needle2, ..., needleN])
+multiSearchAnyCaseInsensitiveUTF8	multiSearchAnyCaseInsensitiveUTF8(haystack, [needle1, needle2, ..., needleN])
+multiSearchAnyUTF8	multiSearchAnyUTF8(haystack, [needle1, needle2, ..., needleN])
+multiSearchFirstIndex	multiSearchFirstIndex(haystack, [needle1, needle2, ..., needleN])
+multiSearchFirstIndexCaseInsensitive	multiSearchFirstIndexCaseInsensitive(haystack, [needle1, needle2, ..., needleN]
+multiSearchFirstIndexCaseInsensitiveUTF8	multiSearchFirstIndexCaseInsensitiveUTF8(haystack, [needle1, needle2, ..., needleN])
+multiSearchFirstIndexUTF8	multiSearchFirstIndexUTF8(haystack, [needle1, needle2, ..., needleN])
+multiSearchFirstPosition	multiSearchFirstPosition(haystack, needle1[, needle2, ...])
+multiSearchFirstPositionCaseInsensitive	multiSearchFirstPositionCaseInsensitive(haystack, [needle1, needle2, ..., needleN])
+multiSearchFirstPositionCaseInsensitiveUTF8	multiSearchFirstPositionCaseInsensitiveUTF8(haystack, [needle1, needle2, ..., needleN])
+multiSearchFirstPositionUTF8	multiSearchFirstPositionUTF8(haystack, [needle1, needle2, ..., needleN])
+multiply	multiply(x, y)
+multiplyDecimal	multiplyDecimal(a, b[, result_scale])
+murmurHash2_32	murmurHash2_32(arg1[, arg2, ...])
+murmurHash2_64	murmurHash2_64(arg1[, arg2, ...])
+murmurHash3_128	murmurHash3_128(arg1[, arg2, ...])
+murmurHash3_32	murmurHash3_32(arg1[, arg2, ...])
+murmurHash3_64	murmurHash3_64(arg1[, arg2, ...])
+naiveBayesClassifier	naiveBayesClassifier(dictionary_name, input_text)
+naiveBayesClassifierWithAllProbs	naiveBayesClassifierWithAllProbs(dictionary_name, input_text)
+naiveBayesClassifierWithProb	naiveBayesClassifierWithProb(dictionary_name, input_text)
+naiveBayesNgrams	naiveBayesNgrams(text, n, mode[, start_token, end_token])
+naturalSortKey	naturalSortKey(s)
+negate	negate(x)
+neighbor	neighbor(column, offset[, default_value])
+nested	
+netloc	netloc(url)
+ngramDistance	ngramDistance(haystack, needle)
+ngramDistanceCaseInsensitive	ngramDistanceCaseInsensitive(haystack, needle)
+ngramDistanceCaseInsensitiveUTF8	ngramDistanceCaseInsensitiveUTF8(haystack, needle)
+ngramDistanceUTF8	ngramDistanceUTF8(haystack, needle)
+ngramMinHash	ngramMinHash(string[, ngramsize, hashnum])
+ngramMinHashArg	ngramMinHashArg(string[, ngramsize, hashnum])
+ngramMinHashArgCaseInsensitive	ngramMinHashArgCaseInsensitive(string[, ngramsize, hashnum])
+ngramMinHashArgCaseInsensitiveUTF8	ngramMinHashArgCaseInsensitiveUTF8(string[, ngramsize, hashnum])
+ngramMinHashArgUTF8	ngramMinHashArgUTF8(string[, ngramsize, hashnum])
+ngramMinHashCaseInsensitive	ngramMinHashCaseInsensitive(string[, ngramsize, hashnum])
+ngramMinHashCaseInsensitiveUTF8	ngramMinHashCaseInsensitiveUTF8(string [, ngramsize, hashnum])
+ngramMinHashUTF8	ngramMinHashUTF8(string[, ngramsize, hashnum])
+ngramSearch	ngramSearch(haystack, needle)
+ngramSearchCaseInsensitive	ngramSearchCaseInsensitive(haystack, needle)
+ngramSearchCaseInsensitiveUTF8	ngramSearchCaseInsensitiveUTF8(haystack, needle)
+ngramSearchUTF8	ngramSearchUTF8(haystack, needle)
+ngramSimHash	ngramSimHash(string[, ngramsize])
+ngramSimHashCaseInsensitive	ngramSimHashCaseInsensitive(string[, ngramsize])
+ngramSimHashCaseInsensitiveUTF8	ngramSimHashCaseInsensitiveUTF8(string[, ngramsize])
+ngramSimHashUTF8	ngramSimHashUTF8(string[, ngramsize])
+ngrams	ngrams(s, N)
+normL1	alias of L1Norm
+normL2	alias of L2Norm
+normL2Squared	alias of L2SquaredNorm
+normLinf	alias of LinfNorm
+normLp	alias of LpNorm
+normalizeL1	alias of L1Normalize
+normalizeL2	alias of L2Normalize
+normalizeLinf	alias of LinfNormalize
+normalizeLp	alias of LpNormalize
+normalizeQuery	normalizeQuery(x)
+normalizeQueryKeepNames	normalizeQueryKeepNames(x)
+normalizeUTF8NFC	normalizeUTF8NFC(str)
+normalizeUTF8NFD	normalizeUTF8NFD(str)
+normalizeUTF8NFKC	normalizeUTF8NFKC(str)
+normalizeUTF8NFKCCasefold	normalizeUTF8NFKCCasefold(str)
+normalizeUTF8NFKD	normalizeUTF8NFKD(str)
+normalizedQueryHash	normalizedQueryHash(x)
+normalizedQueryHashKeepNames	normalizedQueryHashKeepNames(x)
+normalizedQueryHashUnordered	normalizedQueryHashUnordered(x)
+not	not(val)
+notEmpty	notEmpty(arr)
+notEquals	notEquals(a, b)
+notHas	notHas(haystack, needle)
+notILike	notILike(haystack, pattern[, escape_character])
+notIn	notIn(x, set)
+notInIgnoreSet	notIn(x, set)
+notLike	notLike(haystack, pattern[, escape_character])
+notMatch	notMatch(haystack, pattern)
+notMatchCaseInsensitive	notMatchCaseInsensitive(haystack, pattern)
+notNullIn	notNullIn(x, set)
+notNullInIgnoreSet	notNullIn(x, set)
+notSimilarTo	notSimilarTo(haystack, pattern[, escape_character])
+now	now([timezone])
+now64	now64([scale[, timezone]])
+nowInBlock	nowInBlock([timezone])
+nowInBlock64	nowInBlock64([scale[, timezone]])
+nullIf	nullIf(x, y)
+nullIn	nullIn(x, set)
+nullInIgnoreSet	nullIn(x, set)
+numericIndexedVectorAllValueSum	numericIndexedVectorAllValueSum(v)
+numericIndexedVectorBuild	numericIndexedVectorBuild(map)
+numericIndexedVectorCardinality	numericIndexedVectorCardinality(v)
+numericIndexedVectorGetValue	numericIndexedVectorGetValue(v, i)
+numericIndexedVectorPointwiseAdd	numericIndexedVectorPointwiseAdd(v1, v2)
+numericIndexedVectorPointwiseDivide	numericIndexedVectorPointwiseDivide(v1, v2)
+numericIndexedVectorPointwiseEqual	numericIndexedVectorPointwiseEqual(v1, v2)
+numericIndexedVectorPointwiseGreater	numericIndexedVectorPointwiseGreater(v1, v2)
+numericIndexedVectorPointwiseGreaterEqual	numericIndexedVectorPointwiseGreaterEqual(v1, v2)
+numericIndexedVectorPointwiseLess	numericIndexedVectorPointwiseLess(v1, v2)
+numericIndexedVectorPointwiseLessEqual	numericIndexedVectorPointwiseLessEqual(v1, v2)
+numericIndexedVectorPointwiseMultiply	numericIndexedVectorPointwiseMultiply(v1, v2)
+numericIndexedVectorPointwiseNotEqual	numericIndexedVectorPointwiseNotEqual(v1, v2)
+numericIndexedVectorPointwiseSubtract	numericIndexedVectorPointwiseSubtract(v1, v2)
+numericIndexedVectorShortDebugString	numericIndexedVectorShortDebugString(v)
+numericIndexedVectorToMap	numericIndexedVectorToMap(v)
+obfuscateQuery	obfuscateQuery(query[, tag])
+obfuscateQueryWithSeed	obfuscateQueryWithSeed(query, seed)
+or	or(val1, val2[, ...])
+overlay	overlay(s, replace, offset[, length])
+overlayUTF8	overlayUTF8(s, replace, offset[, length])
+parseDateTime	parseDateTime(time_string, format[, timezone])
+parseDateTime32BestEffort	parseDateTime32BestEffort(time_string[, time_zone])
+parseDateTime32BestEffortOrNull	parseDateTime32BestEffortOrNull(time_string[, time_zone])
+parseDateTime32BestEffortOrZero	parseDateTime32BestEffortOrZero(time_string[, time_zone])
+parseDateTime64	parseDateTime64(time_string, format[, timezone])
+parseDateTime64BestEffort	parseDateTime64BestEffort(time_string[, precision[, time_zone]])
+parseDateTime64BestEffortOrNull	parseDateTime64BestEffortOrNull(time_string[, precision[, time_zone]])
+parseDateTime64BestEffortOrZero	parseDateTime64BestEffortOrZero(time_string[, precision[, time_zone]])
+parseDateTime64BestEffortUS	parseDateTime64BestEffortUS(time_string [, precision [, time_zone]])
+parseDateTime64BestEffortUSOrNull	parseDateTime64BestEffortUSOrNull(time_string[, precision[, time_zone]])
+parseDateTime64BestEffortUSOrZero	parseDateTime64BestEffortUSOrZero(time_string [, precision [, time_zone]])
+parseDateTime64InJodaSyntax	parseDateTime64InJodaSyntax(time_string, format[, timezone])
+parseDateTime64InJodaSyntaxOrNull	parseDateTime64InJodaSyntaxOrNull(time_string, format[, timezone])
+parseDateTime64InJodaSyntaxOrZero	parseDateTime64InJodaSyntaxOrZero(time_string, format[, timezone])
+parseDateTime64OrNull	parseDateTime64OrNull(time_string, format[, timezone])
+parseDateTime64OrZero	parseDateTime64OrZero(time_string, format[, timezone])
+parseDateTimeBestEffort	parseDateTimeBestEffort(time_string[, time_zone])
+parseDateTimeBestEffortOrNull	parseDateTimeBestEffortOrNull(time_string[, time_zone])
+parseDateTimeBestEffortOrZero	parseDateTimeBestEffortOrZero(time_string[, time_zone])
+parseDateTimeBestEffortUS	parseDateTimeBestEffortUS(time_string[, time_zone])
+parseDateTimeBestEffortUSOrNull	parseDateTimeBestEffortUSOrNull(time_string[, time_zone])
+parseDateTimeBestEffortUSOrZero	parseDateTimeBestEffortUSOrZero(time_string[, time_zone])
+parseDateTimeInJodaSyntax	parseDateTimeInJodaSyntax(time_string, format[, timezone])
+parseDateTimeInJodaSyntaxOrNull	parseDateTimeInJodaSyntaxOrNull(time_string, format[, timezone])
+parseDateTimeInJodaSyntaxOrZero	parseDateTimeInJodaSyntaxOrZero(time_string, format[, timezone])
+parseDateTimeOrNull	parseDateTimeOrNull(time_string, format[, timezone])
+parseDateTimeOrZero	parseDateTimeOrZero(time_string, format[, timezone])
+parseISO8601Duration	parseISO8601Duration(duration)
+parseQueryToJSON	parseQueryToJSON(sql)
+parseReadableSize	parseReadableSize(x)
+parseReadableSizeOrNull	parseReadableSizeOrNull(x)
+parseReadableSizeOrZero	parseReadableSizeOrZero(x)
+parseTimeDelta	parseTimeDelta(timestr)
+partitionID	alias of partitionId
+partitionId	partitionId(column1[, column2, ...])
+path	path(url)
+pathFull	pathFull(url)
+perimeterCartesian	perimeterCartesian(object)
+perimeterSpherical	perimeterSpherical(object)
+pgGetUserById	pgGetUserById(oid)
+pgTableIsVisible	pgTableIsVisible(oid)
+pg_get_userbyid	alias of pgGetUserById
+pg_table_is_visible	alias of pgTableIsVisible
+pi	pi()
+plus	plus(x, y)
+pmod	alias of positiveModulo
+pmodOrNull	alias of positiveModuloOrNull
+pointInEllipses	pointInEllipses(x, y, x₀, y₀, a₀, b₀,...,xₙ, yₙ, aₙ, bₙ)
+pointInPolygon	pointInPolygon((x, y), [(a, b), (c, d) ...], ...)
+pointN	pointN(line, n)
+polygonAreaCartesian	polygonAreaCartesian(polygon)
+polygonAreaSpherical	polygonAreaSpherical(polygon)
+polygonConvexHullCartesian	polygonConvexHullCartesian(multipolygon)
+polygonMinimumRotatedRectangleCartesian	polygonMinimumRotatedRectangleCartesian(geometry)
+polygonPerimeterCartesian	polygonPerimeterCartesian(polygon)
+polygonPerimeterSpherical	polygonPerimeterSpherical(polygon)
+polygonsDistanceCartesian	polygonsDistanceCartesian(polygon1, polygon2)
+polygonsDistanceSpherical	polygonsDistanceSpherical(polygon1, polygon2)
+polygonsEqualsCartesian	polygonsEqualsCartesian(polygon1, polygon2)
+polygonsIntersectCartesian	polygonsIntersectCartesian(polygon1, polygon2)
+polygonsIntersectSpherical	polygonsIntersectSpherical(polygon1, polygon2)
+polygonsIntersectionCartesian	polygonsIntersectionCartesian(polygon1, polygon2)
+polygonsIntersectionSpherical	polygonsIntersectionSpherical(polygon1, polygon2)
+polygonsSymDifferenceCartesian	polygonsSymDifferenceCartesian(polygon1, polygon2)
+polygonsSymDifferenceSpherical	polygonsSymDifferenceSpherical(polygon1, polygon2)
+polygonsUnionCartesian	polygonsUnionCartesian(polygon1, polygon2)
+polygonsUnionSpherical	polygonsUnionSpherical(polygon1, polygon2)
+polygonsWithinCartesian	polygonsWithinCartesian(polygon1, polygon2)
+polygonsWithinSpherical	polygonsWithinSpherical(polygon1, polygon2)
+port	port(url[, default_port])
+portRFC	portRFC(url[, default_port])
+position	position(haystack, needle[, start_pos])
+positionCaseInsensitive	positionCaseInsensitive(haystack, needle[, start_pos])
+positionCaseInsensitiveUTF8	positionCaseInsensitiveUTF8(haystack, needle[, start_pos])
+positionUTF8	positionUTF8(haystack, needle[, start_pos])
+positiveModulo	positiveModulo(x, y)
+positiveModuloOrNull	positiveModuloOrNull(x, y)
+positive_modulo	alias of positiveModulo
+positive_modulo_or_null	alias of positiveModuloOrNull
+pow	pow(x, y)
+power	alias of pow
+predictXGBoost	predictXGBoost(dictionary_name, feature1[, feature2, ...][, params])
+prettyPrintJSON	prettyPrintJSON(json [, indent])
+printf	printf(format[, sub1, sub2, ...])
+proportionsZTest	proportionsZTest(successes_x, successes_y, trials_x, trials_y, conf_level, pool_type)
+protocol	protocol(url)
+punycodeDecode	punycodeDecode(s)
+punycodeEncode	punycodeEncode(s)
+quantizeBFloat16ToInt8	quantizeBFloat16ToInt8(x)
+queryID	queryID()
+queryString	queryString(url)
+queryStringAndFragment	queryStringAndFragment(url)
+query_id	alias of queryID
+radians	radians(x)
+rand	rand([x])
+rand32	alias of rand
+rand64	rand64([x])
+randBernoulli	randBernoulli(probability[, x])
+randBinomial	randBinomial(experiments, probability[, x])
+randCanonical	randCanonical([x])
+randChiSquared	randChiSquared(degree_of_freedom[, x])
+randConstant	randConstant([x])
+randExponential	randExponential(lambda[, x])
+randFisherF	randFisherF(d1, d2[, x])
+randLogNormal	randLogNormal(mean, stddev[, x])
+randNegativeBinomial	randNegativeBinomial(experiments, probability[, x])
+randNormal	randNormal(mean, stddev[, x])
+randPoisson	randPoisson(n[, x])
+randStudentT	randStudentT(degree_of_freedom[, x])
+randUniform	randUniform(min, max[, x])
+randomFixedString	randomFixedString(length)
+randomHadamardTransform	randomHadamardTransform(vector[, seed[, output_dims]])
+randomPrintableASCII	randomPrintableASCII(length[, x])
+randomString	randomString(length[, x])
+randomStringUTF8	randomStringUTF8(length)
+range	range([start, ] end [, step])
+readWKB	readWKB(wkb_string)
+readWKBLineString	readWKBLineString(wkb_string)
+readWKBMultiLineString	readWKBMultiLineString(wkb_string)
+readWKBMultiPoint	readWKBMultiPoint(wkb_string)
+readWKBMultiPolygon	readWKBMultiPolygon(wkb_string)
+readWKBPoint	readWKBPoint(wkb_string)
+readWKBPolygon	readWKBPolygon(wkb_string)
+readWKT	readWKT(wkt_string)
+readWKTLineString	readWKTLineString(wkt_string)
+readWKTMultiLineString	readWKTMultiLineString(wkt_string)
+readWKTMultiPoint	readWKTMultiPoint(wkt_string)
+readWKTMultiPolygon	readWKTMultiPolygon(wkt_string)
+readWKTPoint	readWKTPoint(wkt_string)
+readWKTPolygon	readWKTPolygon(wkt_string)
+readWKTRing	readWKTRing(wkt_string)
+readWkb	alias of readWKB
+readWkt	alias of readWKT
+regexpExtract	regexpExtract(haystack, pattern[, index])
+regexpInstr	alias of regexpPosition
+regexpPosition	regexpPosition(haystack, pattern[, position[, occurrence[, return_option[, flags[, subexpression]]]]])
+regexpQuoteMeta	regexpQuoteMeta(s)
+regexp_instr	alias of regexpPosition
+regionHierarchy	regionHierarchy(id[, geobase])
+regionIn	regionIn(lhs, rhs[, geobase])
+regionToArea	regionToArea(id[, geobase])
+regionToCity	regionToCity(id[, geobase])
+regionToContinent	regionToContinent(id[, geobase])
+regionToCountry	regionToCountry(id[, geobase])
+regionToDistrict	regionToDistrict(id[, geobase])
+regionToName	regionToName(id[, lang])
+regionToPopulation	regionToPopulation(id[, geobase])
+regionToTopContinent	regionToTopContinent(id[, geobase])
+reinterpret	reinterpret(x, type)
+reinterpretAsBFloat16	reinterpretAsBFloat16(x)
+reinterpretAsDate	reinterpretAsDate(x)
+reinterpretAsDateTime	reinterpretAsDateTime(x)
+reinterpretAsFixedString	reinterpretAsFixedString(x)
+reinterpretAsFloat32	reinterpretAsFloat32(x)
+reinterpretAsFloat64	reinterpretAsFloat64(x)
+reinterpretAsInt128	reinterpretAsInt128(x)
+reinterpretAsInt16	reinterpretAsInt16(x)
+reinterpretAsInt256	reinterpretAsInt256(x)
+reinterpretAsInt32	reinterpretAsInt32(x)
+reinterpretAsInt64	reinterpretAsInt64(x)
+reinterpretAsInt8	reinterpretAsInt8(x)
+reinterpretAsString	reinterpretAsString(x)
+reinterpretAsUInt128	reinterpretAsUInt128(x)
+reinterpretAsUInt16	reinterpretAsUInt16(x)
+reinterpretAsUInt256	reinterpretAsUInt256(x)
+reinterpretAsUInt32	reinterpretAsUInt32(x)
+reinterpretAsUInt64	reinterpretAsUInt64(x)
+reinterpretAsUInt8	reinterpretAsUInt8(x)
+reinterpretAsUUID	reinterpretAsUUID(fixed_string)
+removeAccentsUTF8	alias of removeDiacriticsUTF8
+removeDiacriticsUTF8	removeDiacriticsUTF8(str)
+repeat	repeat(s, n)
+replace	alias of replaceAll
+replaceAll	replaceAll(haystack, pattern, replacement)
+replaceOne	replaceOne(haystack, pattern, replacement)
+replaceRegexpAll	replaceRegexpAll(haystack, pattern, replacement)
+replaceRegexpOne	replaceRegexpOne(haystack, pattern, replacement)
+replicate	replicate(x, arr)
+reverse	reverse(arr | str)
+reverseBySeparator	reverseBySeparator(string[, separator])
+reverseUTF8	reverseUTF8(s)
+revision	revision()
+right	right(s, offset)
+rightPad	rightPad(string, length[, pad_string])
+rightPadUTF8	rightPadUTF8(string, length[, pad_string])
+rightUTF8	rightUTF8(s, offset)
+round	round(x[, N])
+roundAge	roundAge(num)
+roundBankers	roundBankers(x[, N])
+roundDown	roundDown(num, arr)
+roundDuration	roundDuration(num)
+roundToExp2	roundToExp2(num)
+rowNumberInAllBlocks	rowNumberInAllBlocks()
+rowNumberInBlock	rowNumberInBlock()
+rpad	alias of rightPad
+rtrim	alias of trimRight
+runningAccumulate	runningAccumulate(agg_state[, grouping])
+runningConcurrency	runningConcurrency(start, end)
+runningDifference	runningDifference(x)
+runningDifferenceStartingWithFirstValue	runningDifferenceStartingWithFirstValue(x)
+s2CapContains	s2CapContains(center, degrees, point)
+s2CapUnion	s2CapUnion(center1, radius1, center2, radius2)
+s2CellsIntersect	s2CellsIntersect(s2index1, s2index2)
+s2GetNeighbors	s2GetNeighbors(s2index)
+s2RectAdd	s2RectAdd(s2RectLow, s2RectHigh, s2Point)
+s2RectContains	s2RectContains(s2RectLow, s2RectHigh, s2Point)
+s2RectIntersection	s2RectIntersection(s2Rect1Low, s2Rect1High, s2Rect2Low, s2Rect2High)
+s2RectUnion	s2RectUnion(s2Rect1Low, s2Rect1High, s2Rect2Low, s2Rect2High)
+s2ToGeo	s2ToGeo(s2index)
+scalarProduct	alias of dotProduct
+scalarProductTransposed	alias of dotProductTransposed
+seriesDecomposeSTL	seriesDecomposeSTL(series, period)
+seriesOutliersDetectTukey	seriesOutliersDetectTukey(series[, min_percentile, max_percentile, K])
+seriesPeriodDetectFFT	seriesPeriodDetectFFT(series)
+serverTimeZone	alias of serverTimezone
+serverTimezone	serverTimezone()
+serverUUID	serverUUID()
+session_user	alias of currentUser
+shardCount	shardCount()
+shardNum	shardNum()
+showCertificate	showCertificate()
+sigmoid	sigmoid(x)
+sign	sign(x)
+similarTo	similarTo(haystack, pattern[, escape_character])
+simpleJSONExtractBool	simpleJSONExtractBool(json, field_name)
+simpleJSONExtractFloat	simpleJSONExtractFloat(json, field_name)
+simpleJSONExtractInt	simpleJSONExtractInt(json, field_name)
+simpleJSONExtractRaw	simpleJSONExtractRaw(json, field_name)
+simpleJSONExtractString	simpleJSONExtractString(json, field_name)
+simpleJSONExtractUInt	simpleJSONExtractUInt(json, field_name)
+simpleJSONHas	simpleJSONHas(json, field_name)
+sin	sin(x)
+sinh	sinh(x)
+sipHash128	sipHash128(arg1[, arg2, ...])
+sipHash128Keyed	sipHash128Keyed((k0, k1), [arg1, arg2, ...])
+sipHash128Reference	sipHash128Reference(arg1[, arg2, ...])
+sipHash128ReferenceKeyed	sipHash128ReferenceKeyed((k0, k1), arg1[, arg2, ...])
+sipHash64	sipHash64(arg1[, arg2, ...])
+sipHash64Keyed	sipHash64Keyed((k0, k1), arg1[,arg2, ...])
+sleep	sleep(seconds)
+sleepEachRow	sleepEachRow(seconds)
+slice	alias of arraySlice
+snowflakeIDToDateTime	snowflakeIDToDateTime(value[, epoch[, time_zone]])
+snowflakeIDToDateTime64	snowflakeIDToDateTime64(value[, epoch[, time_zone]])
+soundex	soundex(s)
+space	space(n)
+sparseGrams	sparseGrams(s[, min_ngram_length[, max_ngram_length[, min_cutoff_length]]])
+sparseGramsHashes	sparseGramsHashes(s[, min_ngram_length, max_ngram_length])
+sparseGramsHashesUTF8	sparseGramsHashesUTF8(s[, min_ngram_length, max_ngram_length])
+sparseGramsUTF8	sparseGramsUTF8(s[, min_ngram_length[, max_ngram_length[, min_cutoff_length]]])
+splitByAlpha	alias of alphaTokens
+splitByChar	splitByChar(separator, s[, max_substrings])
+splitByNonAlpha	splitByNonAlpha(s[, max_substrings])
+splitByRegexp	splitByRegexp(regexp, s[, max_substrings])
+splitByString	splitByString(separator, s[, max_substrings])
+splitByWhitespace	splitByWhitespace(s[, max_substrings])
+sqid	alias of sqidEncode
+sqidDecode	sqidDecode(sqid)
+sqidEncode	sqidEncode(n1[, n2, ...])
+sqr	sqr(x)
+sqrt	sqrt(x)
+startsWith	startsWith(s, prefix)
+startsWithCaseInsensitive	startsWithCaseInsensitive(s, prefix)
+startsWithCaseInsensitiveUTF8	startsWithCaseInsensitiveUTF8(s, prefix)
+startsWithUTF8	startsWithUTF8(s, prefix)
+starts_with	alias of startsWith
+stem	stem(word, language)
+str_to_date	alias of parseDateTimeOrNull
+str_to_map	alias of extractKeyValuePairs
+stringBytesEntropy	stringBytesEntropy(s)
+stringBytesUniq	stringBytesUniq(s)
+stringJaccardIndex	stringJaccardIndex(s1, s2)
+stringJaccardIndexUTF8	stringJaccardIndexUTF8(s1, s2)
+stringSimilarityRatio	stringSimilarityRatio(s1, s2)
+stringSimilarityRatioUTF8	stringSimilarityRatioUTF8(s1, s2)
+stringToH3	stringToH3(index_str)
+structureToCapnProtoSchema	structureToCapnProtoSchema(table_structure, message)
+structureToProtobufSchema	structureToProtobufSchema(structure, message_name)
+subBitmap	subBitmap(bitmap, offset, cardinality_limit)
+subDate	subDate(datetime, interval)
+substr	alias of substring
+substring	substring(s, offset[, length])
+substringIndex	substringIndex(s, delim, count)
+substringIndexUTF8	substringIndexUTF8(s, delim, count)
+substringUTF8	substringUTF8(s, offset[, length])
+subtractDays	subtractDays(datetime, num)
+subtractHours	subtractHours(datetime, num)
+subtractInterval	subtractInterval(interval_1, interval_2)
+subtractMicroseconds	subtractMicroseconds(datetime, num)
+subtractMilliseconds	subtractMilliseconds(datetime, num)
+subtractMinutes	subtractMinutes(datetime, num)
+subtractMonths	subtractMonths(datetime, num)
+subtractNanoseconds	subtractNanoseconds(datetime, num)
+subtractQuarters	subtractQuarters(datetime, num)
+subtractSeconds	subtractSeconds(datetime, num)
+subtractTupleOfIntervals	subtractTupleOfIntervals(datetime, intervals)
+subtractWeeks	subtractWeeks(datetime, num)
+subtractYears	subtractYears(datetime, num)
+svg	svg(geometry[, style])
+synonyms	synonyms(ext_name, word)
+tan	tan(x)
+tanh	tanh(x)
+tcpPort	tcpPort()
+tgamma	tgamma(x)
+throwIf	throwIf(x[, message[, error_code]])
+tid	tid()
+timeDiff	timeDiff(startdate, enddate)
+timeSeriesCopyTag	timeSeriesCopyTag(dest_group, src_group, tag_to_copy)
+timeSeriesCopyTags	timeSeriesCopyTags(dest_group, src_group, tags_to_copy)
+timeSeriesExtractTag	timeSeriesExtractTag(group)
+timeSeriesFromGrid	timeSeriesFromGrid(start_timestamp, end_timestamp, step, values)
+timeSeriesGroupToSamplingKey	timeSeriesGroupToSamplingKey(group)
+timeSeriesGroupToTags	timeSeriesGroupToTags(group)
+timeSeriesIdToGroup	timeSeriesIdToGroup(id)
+timeSeriesIdToTags	timeSeriesIdToTags(id)
+timeSeriesIdToTagsGroup	alias of timeSeriesIdToGroup
+timeSeriesJoinTags	timeSeriesJoinTags(group, dest_tag, separator, src_tags)
+timeSeriesMetricTypeToSuffixes	timeSeriesMetricTypeToSuffixes(type)
+timeSeriesPrometheusValueToString	timeSeriesPrometheusValueToString(value)
+timeSeriesRange	timeSeriesRange(start_timestamp, end_timestamp, step)
+timeSeriesRemoveAllTagsExcept	timeSeriesRemoveAllTagsExcept(group, tags_to_keep)
+timeSeriesRemoveTag	timeSeriesRemoveTag(group, tag_to_remove)
+timeSeriesRemoveTags	timeSeriesRemoveTags(group, tags_to_remove)
+timeSeriesReplaceTag	timeSeriesReplaceTag(group, dest_tag, replacement, src_tag, regex)
+timeSeriesSliceSortedArray	timeSeriesSliceSortedArray(sorted_samples, min_time, max_time)
+timeSeriesStoreTags	timeSeriesStoreTags(id, tags_array, separate_tag_name_1, separate_tag_value_1, ...)
+timeSeriesTagsGroupToTags	alias of timeSeriesGroupToTags
+timeSeriesTagsToGroup	timeSeriesTagsToGroup(tags_array, tag_name_1, tag_value_1, tag_name2, tag_value2, ...)
+timeSeriesTagsToMap	timeSeriesTagsToMap(tags_array, tag_name_1, tag_value_1, tag_name_2, tag_value_2, ...)
+timeSeriesThrowDuplicateSeriesIf	timeSeriesThrowDuplicateSeriesIf(condition, group)
+timeSlot	timeSlot(time[, time_zone])
+timeSlots	timeSlots(StartTime, Duration[, Size])
+timeZone	alias of timezone
+timeZoneOf	alias of timezoneOf
+timeZoneOffset	alias of timezoneOffset
+time_bucket	alias of toStartOfInterval
+timestamp	timestamp(expr[, expr_time])
+timestampDiff	alias of dateDiff
+timestamp_diff	alias of dateDiff
+timezone	timezone()
+timezoneOf	timezoneOf(datetime)
+timezoneOffset	timezoneOffset(datetime)
+toBFloat16	toBFloat16(expr)
+toBFloat16OrNull	toBFloat16OrNull(x)
+toBFloat16OrZero	toBFloat16OrZero(x)
+toBool	toBool(expr)
+toColumnTypeName	toColumnTypeName(value)
+toDate	toDate(x)
+toDate32	toDate32(expr)
+toDate32OrDefault	toDate32OrDefault(expr[, default])
+toDate32OrNull	toDate32OrNull(x)
+toDate32OrZero	toDate32OrZero(x)
+toDateOrDefault	toDateOrDefault(expr[, default])
+toDateOrNull	toDateOrNull(x)
+toDateOrZero	toDateOrZero(x)
+toDateTime	toDateTime(expr[, time_zone])
+toDateTime32	toDateTime32(x[, timezone])
+toDateTime64	toDateTime64(expr, scale[, timezone])
+toDateTime64OrDefault	toDateTime64OrDefault(expr, scale[, timezone, default])
+toDateTime64OrNull	toDateTime64OrNull(x[, precision[, timezone]])
+toDateTime64OrZero	toDateTime64OrZero(x[, precision[, timezone]])
+toDateTimeOrDefault	toDateTimeOrDefault(expr[, timezone, default])
+toDateTimeOrNull	toDateTimeOrNull(x[, timezone])
+toDateTimeOrZero	toDateTimeOrZero(x)
+toDayOfMonth	toDayOfMonth(datetime)
+toDayOfWeek	toDayOfWeek(datetime[, mode[, timezone]])
+toDayOfYear	toDayOfYear(datetime)
+toDaysInMonth	toDaysInMonth(datetime)
+toDaysSinceYearZero	toDaysSinceYearZero(date[, time_zone])
+toDecimal128	toDecimal128(expr, S)
+toDecimal128OrDefault	toDecimal128OrDefault(expr, S[, default])
+toDecimal128OrNull	toDecimal128OrNull(expr, S)
+toDecimal128OrZero	toDecimal128OrZero(expr, S)
+toDecimal256	toDecimal256(expr, S)
+toDecimal256OrDefault	toDecimal256OrDefault(expr, S[, default])
+toDecimal256OrNull	toDecimal256OrNull(expr, S)
+toDecimal256OrZero	toDecimal256OrZero(expr, S)
+toDecimal32	toDecimal32(expr, S)
+toDecimal32OrDefault	toDecimal32OrDefault(expr, S[, default])
+toDecimal32OrNull	toDecimal32OrNull(expr, S)
+toDecimal32OrZero	toDecimal32OrZero(expr, S)
+toDecimal64	toDecimal64(expr, S)
+toDecimal64OrDefault	toDecimal64OrDefault(expr, S[, default])
+toDecimal64OrNull	toDecimal64OrNull(expr, S)
+toDecimal64OrZero	toDecimal64OrZero(expr, S)
+toDecimalString	toDecimalString(number, scale)
+toFixedString	toFixedString(s, N)
+toFloat32	toFloat32(expr)
+toFloat32OrDefault	toFloat32OrDefault(expr[, default])
+toFloat32OrNull	toFloat32OrNull(x)
+toFloat32OrZero	toFloat32OrZero(x)
+toFloat64	toFloat64(expr)
+toFloat64OrDefault	toFloat64OrDefault(expr[, default])
+toFloat64OrNull	toFloat64OrNull(x)
+toFloat64OrZero	toFloat64OrZero(x)
+toHour	toHour(datetime)
+toIPv4	toIPv4(x)
+toIPv4OrDefault	toIPv4OrDefault(string[, default])
+toIPv4OrNull	toIPv4OrNull(x)
+toIPv4OrZero	toIPv4OrZero(x)
+toIPv6	toIPv6(x)
+toIPv6OrDefault	toIPv6OrDefault(string[, default])
+toIPv6OrNull	toIPv6OrNull(x)
+toIPv6OrZero	toIPv6OrZero(x)
+toISOWeek	toISOWeek(datetime[, timezone])
+toISOYear	toISOYear(datetime)
+toInt128	toInt128(expr)
+toInt128OrDefault	toInt128OrDefault(expr[, default])
+toInt128OrNull	toInt128OrNull(x)
+toInt128OrZero	toInt128OrZero(x)
+toInt16	toInt16(expr)
+toInt16OrDefault	toInt16OrDefault(expr[, default])
+toInt16OrNull	toInt16OrNull(x)
+toInt16OrZero	toInt16OrZero(x)
+toInt256	toInt256(expr)
+toInt256OrDefault	toInt256OrDefault(expr[, default])
+toInt256OrNull	toInt256OrNull(x)
+toInt256OrZero	toInt256OrZero(x)
+toInt32	toInt32(expr)
+toInt32OrDefault	toInt32OrDefault(expr[, default])
+toInt32OrNull	toInt32OrNull(x)
+toInt32OrZero	toInt32OrZero(x)
+toInt64	toInt64(expr)
+toInt64OrDefault	toInt64OrDefault(expr[, default])
+toInt64OrNull	toInt64OrNull(x)
+toInt64OrZero	toInt64OrZero(x)
+toInt8	toInt8(expr)
+toInt8OrDefault	toInt8OrDefault(expr[, default])
+toInt8OrNull	toInt8OrNull(x)
+toInt8OrZero	toInt8OrZero(x)
+toInterval	toInterval(value, unit)
+toIntervalDay	toIntervalDay(n)
+toIntervalHour	toIntervalHour(n)
+toIntervalMicrosecond	toIntervalMicrosecond(n)
+toIntervalMillisecond	toIntervalMillisecond(n)
+toIntervalMinute	toIntervalMinute(n)
+toIntervalMonth	toIntervalMonth(n)
+toIntervalNanosecond	toIntervalNanosecond(n)
+toIntervalQuarter	toIntervalQuarter(n)
+toIntervalSecond	toIntervalSecond(n)
+toIntervalWeek	toIntervalWeek(n)
+toIntervalYear	toIntervalYear(n)
+toJSONString	toJSONString(value)
+toLastDayOfMonth	toLastDayOfMonth(value)
+toLastDayOfWeek	toLastDayOfWeek(datetime[, mode[, timezone]])
+toLowCardinality	toLowCardinality(expr)
+toMicrosecond	toMicrosecond(datetime)
+toMillisecond	toMillisecond(datetime)
+toMinute	toMinute(datetime)
+toModifiedJulianDay	toModifiedJulianDay(date)
+toModifiedJulianDayOrNull	toModifiedJulianDayOrNull(date)
+toMonday	toMonday(value)
+toMonth	toMonth(datetime)
+toMonthNumSinceEpoch	toMonthNumSinceEpoch(date)
+toNanosecond	toNanosecond(datetime)
+toNullable	toNullable(x)
+toQuarter	toQuarter(datetime)
+toRelativeDayNum	toRelativeDayNum(date)
+toRelativeHourNum	toRelativeHourNum(date)
+toRelativeMinuteNum	toRelativeMinuteNum(date)
+toRelativeMonthNum	toRelativeMonthNum(date)
+toRelativeQuarterNum	toRelativeQuarterNum(date)
+toRelativeSecondNum	toRelativeSecondNum(date)
+toRelativeWeekNum	toRelativeWeekNum(date)
+toRelativeYearNum	toRelativeYearNum(date)
+toSecond	toSecond(datetime)
+toStartOfDay	toStartOfDay(datetime)
+toStartOfFifteenMinutes	toStartOfFifteenMinutes(datetime)
+toStartOfFiveMinute	alias of toStartOfFiveMinutes
+toStartOfFiveMinutes	toStartOfFiveMinutes(datetime)
+toStartOfHour	toStartOfHour(datetime)
+toStartOfISOYear	toStartOfISOYear(value)
+toStartOfInterval	toStartOfInterval(value, INTERVAL x unit[, time_zone])
+toStartOfMicrosecond	toStartOfMicrosecond(datetime[, timezone])
+toStartOfMillisecond	toStartOfMillisecond(datetime[, timezone])
+toStartOfMinute	toStartOfMinute(datetime)
+toStartOfMonth	toStartOfMonth(value)
+toStartOfNanosecond	toStartOfNanosecond(datetime[, timezone])
+toStartOfQuarter	toStartOfQuarter(value)
+toStartOfSecond	toStartOfSecond(datetime[, timezone])
+toStartOfTenMinutes	toStartOfTenMinutes(datetime)
+toStartOfWeek	toStartOfWeek(datetime[, mode[, timezone]])
+toStartOfYear	toStartOfYear(value)
+toString	toString(value[, timezone])
+toStringCutToZero	toStringCutToZero(s)
+toTime	toTime(x)
+toTime64	toTime64(x, scale)
+toTime64OrNull	toTime64OrNull(x[, precision])
+toTime64OrZero	toTime64OrZero(x[, precision])
+toTimeOrNull	toTimeOrNull(x)
+toTimeOrZero	toTimeOrZero(x)
+toTimeWithFixedDate	toTimeWithFixedDate(datetime[, timezone])
+toTimeZone	alias of toTimezone
+toTimezone	toTimezone(datetime, timezone)
+toTypeName	toTypeName(x)
+toUInt128	toUInt128(expr)
+toUInt128OrDefault	toUInt128OrDefault(expr[, default])
+toUInt128OrNull	toUInt128OrNull(x)
+toUInt128OrZero	toUInt128OrZero(x)
+toUInt16	toUInt16(expr)
+toUInt16OrDefault	toUInt16OrDefault(expr[, default])
+toUInt16OrNull	toUInt16OrNull(x)
+toUInt16OrZero	toUInt16OrZero(x)
+toUInt256	toUInt256(expr)
+toUInt256OrDefault	toUInt256OrDefault(expr[, default])
+toUInt256OrNull	toUInt256OrNull(x)
+toUInt256OrZero	toUInt256OrZero(x)
+toUInt32	toUInt32(expr)
+toUInt32OrDefault	toUInt32OrDefault(expr[, default])
+toUInt32OrNull	toUInt32OrNull(x)
+toUInt32OrZero	toUInt32OrZero(x)
+toUInt64	toUInt64(expr)
+toUInt64OrDefault	toUInt64OrDefault(expr[, default])
+toUInt64OrNull	toUInt64OrNull(x)
+toUInt64OrZero	toUInt64OrZero(x)
+toUInt8	toUInt8(expr)
+toUInt8OrDefault	toUInt8OrDefault(expr[, default])
+toUInt8OrNull	toUInt8OrNull(x)
+toUInt8OrZero	toUInt8OrZero(x)
+toUTCTimestamp	toUTCTimestamp(datetime, time_zone)
+toUUID	toUUID(string)
+toUUIDOrDefault	toUUIDOrDefault(string, default)
+toUUIDOrNull	toUUIDOrNull(x)
+toUUIDOrZero	toUUIDOrZero(x)
+toUnixTimestamp	toUnixTimestamp(date[, timezone])
+toUnixTimestamp64Micro	toUnixTimestamp64Micro(value)
+toUnixTimestamp64Milli	toUnixTimestamp64Milli(value)
+toUnixTimestamp64Nano	toUnixTimestamp64Nano(value)
+toUnixTimestamp64Second	toUnixTimestamp64Second(value)
+toValidUTF8	toValidUTF8(s)
+toWeek	toWeek(datetime[, mode[, time_zone]])
+toYYYYMM	toYYYYMM(datetime[, timezone])
+toYYYYMMDD	toYYYYMMDD(datetime[, timezone])
+toYYYYMMDDhhmmss	toYYYYMMDDhhmmss(datetime[, timezone])
+toYear	toYear(datetime)
+toYearNumSinceEpoch	toYearNumSinceEpoch(date)
+toYearWeek	toYearWeek(datetime[, mode[, timezone]])
+to_base32	alias of base32Encode
+to_base64url	alias of base64URLEncode
+to_hex	alias of hex
+to_utc_timestamp	alias of toUTCTimestamp
+today	today()
+tokenizeQuery	tokenizeQuery(query)
+tokens	tokens(value) -- 'splitByNonAlpha' tokenizer
+tokensForLikePattern	tokensForLikePattern(value[, tokenizer[, tokenizer_specific_arguments...]])
+topLevelDomain	topLevelDomain(url)
+topLevelDomainRFC	topLevelDomainRFC(url)
+transactionID	transactionID()
+transactionLatestSnapshot	transactionLatestSnapshot()
+transactionOldestSnapshot	transactionOldestSnapshot()
+transform	transform(x, array_from, array_to[, default])
+translate	translate(s, from, to)
+translateUTF8	translateUTF8(s, from, to)
+trim	alias of trimBoth
+trimBoth	trimBoth(s[, trim_characters])
+trimLeft	trimLeft(input[, trim_characters])
+trimRight	trimRight(s[, trim_characters])
+trunc	truncate(x[, N])
+truncate	alias of trunc
+tryBase32Decode	tryBase32Decode(encoded)
+tryBase58Decode	tryBase58Decode(encoded[, expected_size])
+tryBase64Decode	tryBase64Decode(encoded)
+tryBase64URLDecode	tryBase64URLDecode(encoded)
+tryDecrypt	tryDecrypt(mode, ciphertext, key[, iv, aad])
+tryIdnaEncode	tryIdnaEncode(s)
+tryPunycodeDecode	tryPunycodeDecode(s)
+tumble	tumble(time_attr, interval[, timezone])
+tumbleEnd	tumbleEnd(time_attr, interval[, timezone])
+tumbleStart	tumbleStart(time_attr, interval[, timezone])
+tuple	tuple([t1[, t2[ ...]])
+tupleConcat	tupleConcat(tuple1[, tuple2, [...]])
+tupleDivide	tupleDivide(t1, t2[, tN, ...])
+tupleDivideByNumber	tupleDivideByNumber(tuple, number)
+tupleElement	tupleElement(tuple, index|name[, default_value])
+tupleHammingDistance	tupleHammingDistance(t1, t2)
+tupleIntDiv	tupleIntDiv(t1, t2[, tN, ...])
+tupleIntDivByNumber	tupleIntDivByNumber(tuple_num, div)
+tupleIntDivOrZero	tupleIntDivOrZero(t1, t2[, tN, ...])
+tupleIntDivOrZeroByNumber	tupleIntDivOrZeroByNumber(tuple_num, div)
+tupleMinus	tupleMinus(t1, t2[, tN, ...])
+tupleModulo	tupleModulo(t1, t2[, tN, ...])
+tupleModuloByNumber	tupleModuloByNumber(tuple_num, div)
+tupleMultiply	tupleMultiply(t1, t2[, tN, ...])
+tupleMultiplyByNumber	tupleMultiplyByNumber(tuple, number)
+tupleNames	tupleNames(tuple)
+tupleNegate	tupleNegate(t)
+tuplePlus	tuplePlus(t1, t2[, tN, ...])
+tuplePositiveModuloByNumber	tuplePositiveModuloByNumber(tuple_num, div)
+tupleToNameValuePairs	tupleToNameValuePairs(tuple)
+ucase	alias of upper
+unbin	unbin(arg)
+unhex	unhex(arg)
+uniqThetaIntersect	uniqThetaIntersect(uniqThetaSketch,uniqThetaSketch)
+uniqThetaNot	uniqThetaNot(uniqThetaSketch,uniqThetaSketch)
+uniqThetaUnion	uniqThetaUnion(uniqThetaSketch,uniqThetaSketch)
+unnest	alias of arrayJoin
+upper	upper(s)
+upperUTF8	upperUTF8(s)
+uptime	uptime()
+url_decode	alias of decodeURLFormComponent
+url_encode	alias of encodeURLFormComponent
+url_extract_host	alias of domainRFC
+url_extract_protocol	alias of protocol
+user	alias of currentUser
+uuid	alias of generateUUIDv4
+validateNestedArraySizes	
+variantElement	variantElement(variant, type_name[, default_value])
+variantType	variantType(variant)
+vectorDifference	alias of tupleMinus
+vectorSum	alias of tuplePlus
+version	version()
+visibleWidth	visibleWidth(x)
+visitParamExtractBool	alias of simpleJSONExtractBool
+visitParamExtractFloat	alias of simpleJSONExtractFloat
+visitParamExtractInt	alias of simpleJSONExtractInt
+visitParamExtractRaw	alias of simpleJSONExtractRaw
+visitParamExtractString	alias of simpleJSONExtractString
+visitParamExtractUInt	alias of simpleJSONExtractUInt
+visitParamHas	alias of simpleJSONHas
+week	alias of toWeek
+widthBucket	widthBucket(operand, low, high, count)
+width_bucket	alias of widthBucket
+wkb	wkb(geometry)
+wkt	wkt(geometry)
+wordShingleMinHash	wordShingleMinHash(string[, shinglesize, hashnum])
+wordShingleMinHashArg	wordShingleMinHashArg(string[, shinglesize, hashnum])
+wordShingleMinHashArgCaseInsensitive	wordShingleMinHashArgCaseInsensitive(string[, shinglesize, hashnum])
+wordShingleMinHashArgCaseInsensitiveUTF8	wordShingleMinHashArgCaseInsensitiveUTF8(string[, shinglesize, hashnum])
+wordShingleMinHashArgUTF8	wordShingleMinHashArgUTF8(string[, shinglesize, hashnum])
+wordShingleMinHashCaseInsensitive	wordShingleMinHashCaseInsensitive(string[, shinglesize, hashnum])
+wordShingleMinHashCaseInsensitiveUTF8	wordShingleMinHashCaseInsensitiveUTF8(string[, shinglesize, hashnum])
+wordShingleMinHashUTF8	wordShingleMinHashUTF8(string[, shinglesize, hashnum])
+wordShingleSimHash	wordShingleSimHash(string[, shinglesize])
+wordShingleSimHashCaseInsensitive	wordShingleSimHashCaseInsensitive(string[, shinglesize])
+wordShingleSimHashCaseInsensitiveUTF8	wordShingleSimHashCaseInsensitiveUTF8(string[, shinglesize])
+wordShingleSimHashUTF8	wordShingleSimHashUTF8(string[, shinglesize])
+wyHash64	wyHash64(arg)
+xor	xor(val1, val2[, ...])
+xxHash32	xxHash32(arg)
+xxHash64	xxHash64(arg)
+xxHash64Spark	xxHash64Spark(arg)
+xxh3	xxh3(expr)
+xxh3_128	xxh3_128(expr)
+yandexConsistentHash	alias of kostikConsistentHash
+yearweek	alias of toYearWeek
+yesterday	yesterday()
+zip	alias of arrayZipUnaligned
+zookeeperSessionUptime	zookeeperSessionUptime()
+[aggregate_functions]
+BIT_AND	alias of groupBitAnd
+BIT_OR	alias of groupBitOr
+BIT_XOR	alias of groupBitXor
+COVAR_POP	alias of covarPop
+COVAR_SAMP	alias of covarSamp
+MVTEncode	MVTEncode(layer_name[, extent[, feature_id_name[, stringify_unsupported]]])(geometry[, properties])
+STD	alias of stddevPop
+STDDEV	alias of stddevSamp
+STDDEV_POP	alias of stddevPop
+STDDEV_SAMP	alias of stddevSamp
+ST_AsMVT	alias of MVTEncode
+VAR_POP	alias of varPop
+VAR_SAMP	alias of varSamp
+aggThrow	aggThrow(throw_prob)
+analysisOfVariance	analysisOfVariance(val, group_no)
+anova	alias of analysisOfVariance
+any	any(column)[ RESPECT NULLS]
+anyHeavy	anyHeavy(column)
+anyLast	anyLast(column) [RESPECT NULLS]
+anyLastRespectNulls	alias of anyLast_respect_nulls
+anyLast_respect_nulls	
+anyRespectNulls	alias of any_respect_nulls
+anyValueRespectNulls	alias of any_respect_nulls
+any_respect_nulls	
+any_value	alias of any
+any_value_respect_nulls	alias of any_respect_nulls
+approx_top_count	alias of approx_top_k
+approx_top_k	approx_top_k(N[, reserved])(column)
+approx_top_sum	approx_top_sum(N[, reserved])(column, weight)
+arbitrary	alias of any
+argAndMax	argAndMax(arg, val)
+argAndMin	argAndMin(arg, val)
+argMax	argMax(arg, val)
+argMin	argMin(arg, val)
+array_agg	alias of groupArray
+array_concat_agg	alias of groupArrayArray
+avg	avg(x)
+avgWeighted	avgWeighted(x, weight)
+bitwise_and_agg	alias of groupBitAnd
+bitwise_or_agg	alias of groupBitOr
+bitwise_xor_agg	alias of groupBitXor
+bool_and	alias of min
+bool_or	alias of max
+boundingRatio	boundingRatio(x, y)
+categoricalInformationValue	categoricalInformationValue(category1[, category2, ...,]tag)
+contingency	contingency(column1, column2)
+corr	corr(x, y)
+corrMatrix	corrMatrix(x1[, x2, ...])
+corrStable	corrStable(x, y)
+count	count([expr])
+covarPop	covarPop(x, y)
+covarPopMatrix	covarPopMatrix(x1[, x2, ...])
+covarPopStable	covarPopStable(x, y)
+covarSamp	covarSamp(x, y)
+covarSampMatrix	covarSampMatrix(x1[, x2, ...])
+covarSampStable	covarSampStable(x, y)
+cramersV	cramersV(column1, column2)
+cramersVBiasCorrected	cramersVBiasCorrected(column1, column2)
+cume_dist	
+deltaSum	deltaSum(x1[, x2, ...])
+deltaSumTimestamp	deltaSumTimestamp(value, timestamp)
+denseRank	
+dense_rank	alias of denseRank
+distinctDynamicTypes	distinctDynamicTypes(dynamic)
+distinctJSONPaths	distinctJSONPaths(json)
+distinctJSONPathsAndTypes	distinctJSONPathsAndTypes(json)
+entropy	entropy(val)
+estimateCompressionRatio	estimateCompressionRatio([codec, block_size_bytes])(column)
+exponentialMovingAverage	exponentialMovingAverage(x)(value, timeunit)
+exponentialTimeDecayedAvg	exponentialTimeDecayedAvg(x)(v, t)
+exponentialTimeDecayedCount	exponentialTimeDecayedCount(x)(t)
+exponentialTimeDecayedMax	exponentialTimeDecayedMax(x)(value, timeunit)
+exponentialTimeDecayedSum	exponentialTimeDecayedSum(x)(v, t)
+firstValueRespectNulls	alias of any_respect_nulls
+first_value	alias of any
+first_value_respect_nulls	alias of any_respect_nulls
+flameGraph	flameGraph(traces[, size[, ptr]])
+gini	gini(expr)
+groupArray	groupArray(x)
+groupArrayInsertAt	groupArrayInsertAt(default_x, size)([x, pos])
+groupArrayIntersect	groupArrayIntersect(x)
+groupArrayLast	groupArrayLast(max_size)(x)
+groupArrayMovingAvg	groupArrayMovingAvg(numbers_for_summing)
+groupArrayMovingSum	groupArrayMovingSum(numbers_for_summing)
+groupArraySample	groupArraySample(max_size[, seed])(x)
+groupArraySorted	groupArraySorted(N)(column)
+groupBitAnd	groupBitAnd(expr)
+groupBitOr	groupBitOr(expr)
+groupBitXor	groupBitXor(expr)
+groupBitmap	groupBitmap(expr)
+groupBitmapAnd	groupBitmapAnd(expr)
+groupBitmapOr	groupBitmapOr(expr)
+groupBitmapXor	groupBitmapXor(expr)
+groupConcat	groupConcat[(delimiter [, limit])](expression)
+groupFormat	groupFormat(format)(x, y, ...)
+groupNumericIndexedVector	
+groupUniqArray	groupUniqArray(x)
+group_concat	alias of groupConcat
+hierarchicalKMeans	hierarchicalKMeans(k[, branching[, max_iter[, sample_cap[, seed[, cosine_distance]]]]])(vec)
+histogram	
+intervalLengthSum	intervalLengthSum(start, end)
+kolmogorovSmirnovTest	kolmogorovSmirnovTest([alternative, computation_method])(sample_data, sample_index)
+kurtPop	kurtPop(expr)
+kurtSamp	kurtSamp(expr)
+lag	
+lagInFrame	
+largestTriangleThreeBuckets	largestTriangleThreeBuckets(n)(x, y)
+lastValueRespectNulls	alias of anyLast_respect_nulls
+last_value	alias of anyLast
+last_value_respect_nulls	alias of anyLast_respect_nulls
+lead	
+leadInFrame	
+lttb	alias of largestTriangleThreeBuckets
+mannWhitneyUTest	mannWhitneyUTest[(alternative[, continuity_correction])](sample_data, sample_index)
+max	max(column)
+maxIntersections	maxIntersections(start_column, end_column)
+maxIntersectionsPosition	maxIntersectionsPosition(start_column, end_column)
+maxMappedArrays	maxMappedArrays(key, value)
+max_by	alias of argMax
+meanZTest	meanZTest(population_variance_x, population_variance_y, confidence_level)(sample_data, sample_index)
+median	alias of quantile
+medianBFloat16	alias of quantileBFloat16
+medianBFloat16Weighted	alias of quantileBFloat16Weighted
+medianDD	alias of quantileDD
+medianDeterministic	alias of quantileDeterministic
+medianExact	alias of quantileExact
+medianExactHigh	alias of quantileExactHigh
+medianExactLow	alias of quantileExactLow
+medianExactWeighted	alias of quantileExactWeighted
+medianExactWeightedInterpolated	alias of quantileExactWeightedInterpolated
+medianGK	alias of quantileGK
+medianInterpolatedWeighted	alias of quantileInterpolatedWeighted
+medianTDigest	alias of quantileTDigest
+medianTDigestWeighted	alias of quantileTDigestWeighted
+medianTiming	alias of quantileTiming
+medianTimingWeighted	alias of quantileTimingWeighted
+mergedJSONPatch	mergedJSONPatch(json, sort_key)
+min	min(column)
+minMappedArrays	minMappedArrays(key, value)
+min_by	alias of argMin
+nonNegativeDerivative	
+nothing	
+nothingNull	
+nothingUInt64	
+nth_value	
+ntile	
+percentRank	
+percent_rank	alias of percentRank
+quantile	quantile(level)(expr)
+quantileBFloat16	quantileBFloat16[(level)](expr)
+quantileBFloat16Weighted	quantileBFloat16Weighted(level)(expr, weight)
+quantileDD	quantileDD(relative_accuracy, [level])(expr)
+quantileDeterministic	quantileDeterministic(level)(expr, determinator)
+quantileExact	quantileExact(level)(expr)
+quantileExactExclusive	quantileExactExclusive(level)(expr)
+quantileExactHigh	quantileExactHigh(level)(expr)
+quantileExactInclusive	quantileExactInclusive(level)(expr)
+quantileExactLow	quantileExactLow(level)(expr)
+quantileExactWeighted	quantileExactWeighted(level)(expr, weight)
+quantileExactWeightedInterpolated	quantileExactWeightedInterpolated(level)(expr, weight)
+quantileGK	quantileGK(accuracy, level)(expr)
+quantileInterpolatedWeighted	quantileInterpolatedWeighted(level)(expr, weight)
+quantilePrometheusHistogram	quantilePrometheusHistogram(level)(bucket_upper_bound, cumulative_bucket_value)
+quantileTDigest	quantileTDigest(level)(expr)
+quantileTDigestWeighted	quantileTDigestWeighted(level)(expr, weight)
+quantileTiming	quantileTiming(level)(expr)
+quantileTimingWeighted	quantileTimingWeighted(level)(expr, weight)
+quantiles	quantiles(level1, level2, ...)(expr)
+quantilesBFloat16	quantilesBFloat16(level1, level2, ...)(expr)
+quantilesBFloat16Weighted	quantilesBFloat16Weighted(level1, level2, ...)(expr, weight)
+quantilesDD	quantilesDD(relative_accuracy, level1, level2, ...)(expr)
+quantilesDeterministic	quantilesDeterministic(level1, level2, ...)(expr, determinator)
+quantilesExact	quantilesExact(level1, level2, ...)(expr)
+quantilesExactExclusive	quantilesExactExclusive(level1, level2, ...)(expr)
+quantilesExactHigh	quantilesExactHigh(level1, level2, ...)(expr)
+quantilesExactInclusive	quantilesExactInclusive(level1, level2, ...)(expr)
+quantilesExactLow	quantilesExactLow(level1, level2, ...)(expr)
+quantilesExactWeighted	quantilesExactWeighted(level1, level2, ...)(expr, weight)
+quantilesExactWeightedInterpolated	quantilesExactWeightedInterpolated(level1, level2, ...)(expr, weight)
+quantilesGK	quantilesGK(accuracy, level1, level2, ...)(expr)
+quantilesInterpolatedWeighted	quantilesInterpolatedWeighted(level1, level2, ...)(expr, weight)
+quantilesPrometheusHistogram	quantilesPrometheusHistogram(level1, level2, ...)(bucket_upper_bound, cumulative_bucket_value)
+quantilesTDigest	quantilesTDigest(level1, level2, ...)(expr)
+quantilesTDigestWeighted	quantilesTDigestWeighted(level1, level2, ...)(expr, weight)
+quantilesTiming	quantilesTiming(level1, level2, ...)(expr)
+quantilesTimingWeighted	quantilesTimingWeighted(level1, level2, ...)(expr, weight)
+rank	
+rankCorr	rankCorr(x, y)
+regrAvgX	alias of regr_avgx
+regrAvgY	alias of regr_avgy
+regrCount	alias of regr_count
+regrIntercept	alias of regr_intercept
+regrR2	alias of regr_r2
+regrSXX	alias of regr_sxx
+regrSXY	alias of regr_sxy
+regrSYY	alias of regr_syy
+regrSlope	alias of regr_slope
+regr_avgx	regr_avgx(y, x)
+regr_avgy	regr_avgy(y, x)
+regr_count	regr_count(y, x)
+regr_intercept	regr_intercept(y, x)
+regr_r2	regr_r2(y, x)
+regr_slope	regr_slope(y, x)
+regr_sxx	regr_sxx(y, x)
+regr_sxy	regr_sxy(y, x)
+regr_syy	regr_syy(y, x)
+retention	
+row_number	
+sequenceCount	
+sequenceMatch	
+sequenceMatchEvents	
+sequenceNextNode	
+simpleLinearRegression	simpleLinearRegression(x, y)
+singleValueOrNull	singleValueOrNull(x)
+skewPop	skewPop(expr)
+skewSamp	skewSamp(expr)
+sparkBar	alias of sparkbar
+sparkbar	sparkbar(buckets[, min_x, max_x])(x, y)
+stddevPop	stddevPop(x)
+stddevPopStable	stddevPopStable(x)
+stddevSamp	stddevSamp(x)
+stddevSampStable	stddevSampStable(x)
+stochasticLinearRegression	stochasticLinearRegression([learning_rate, l2_regularization_coef, mini_batch_size, method])(target, x1, x2, ...)
+stochasticLogisticRegression	stochasticLogisticRegression([learning_rate, l2_regularization_coef, mini_batch_size, method])(target, x1, x2, ...)
+string_agg	alias of groupConcat
+studentTTest	studentTTest([confidence_level])(sample_data, sample_index)
+studentTTestOneSample	studentTTestOneSample([confidence_level])(sample_data, population_mean)
+sum	sum(num)
+sumCount	sumCount(x)
+sumKahan	sumKahan(x)
+sumMapFiltered	
+sumMapFilteredWithOverflow	
+sumMapWithOverflow	sumMapWithOverflow(key, value)
+sumMappedArrays	sumMappedArrays(key, value1 [, value2, ...])
+sumWithOverflow	sumWithOverflow(num)
+theilsU	theilsU(column1, column2)
+timeSeriesAvgToGrid	timeSeriesAvgToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesBottomKMasks	timeSeriesBottomKMasks(k, key, values)
+timeSeriesChangesToGrid	timeSeriesChangesToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesCountToGrid	timeSeriesCountToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesDeltaToGrid	timeSeriesDeltaToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesDerivToGrid	timeSeriesDerivToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesFirstToGrid	timeSeriesFirstToGrid(start_timestamp, end_timestamp, grid_step, staleness_window)(timestamp, value)
+timeSeriesGroupArray	timeSeriesGroupArray(timestamp, value)
+timeSeriesIncreaseToGrid	timeSeriesIncreaseToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesInstantDeltaToGrid	timeSeriesInstantDeltaToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesInstantRateToGrid	timeSeriesInstantRateToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesLastToGrid	timeSeriesLastToGrid(start_timestamp, end_timestamp, grid_step, staleness_window)(timestamp, value)
+timeSeriesLastTwoSamples	timeSeriesLastTwoSamples(timestamp, value)
+timeSeriesLimitKMasks	timeSeriesLimitKMasks(k, key, sampling_key, values)
+timeSeriesLinearRegressionToGrid	timeSeriesLinearRegressionToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesMadToGrid	timeSeriesMadToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesMaxToGrid	timeSeriesMaxToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesMinToGrid	timeSeriesMinToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesPredictLinearToGrid	timeSeriesPredictLinearToGrid(start_timestamp, end_timestamp, grid_step, staleness, predict_offset)(timestamp, value)
+timeSeriesPresentToGrid	timeSeriesPresentToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesQuantileToGrid	timeSeriesQuantileToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value, phi)
+timeSeriesRateToGrid	timeSeriesRateToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesResampleToGridWithStaleness	alias of timeSeriesLastToGrid
+timeSeriesResetsToGrid	timeSeriesResetsToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesStddevToGrid	timeSeriesStddevToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesStdvarToGrid	timeSeriesStdvarToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesSumToGrid	timeSeriesSumToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesTimestampOfFirstToGrid	timeSeriesTimestampOfFirstToGrid(start_timestamp, end_timestamp, grid_step, staleness_window)(timestamp, value)
+timeSeriesTimestampOfLastToGrid	timeSeriesTimestampOfLastToGrid(start_timestamp, end_timestamp, grid_step, staleness_window)(timestamp, value)
+timeSeriesTimestampOfMaxToGrid	timeSeriesTimestampOfMaxToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesTimestampOfMinToGrid	timeSeriesTimestampOfMinToGrid(start_timestamp, end_timestamp, grid_step, staleness)(timestamp, value)
+timeSeriesTopKMasks	timeSeriesTopKMasks(k, key, values)
+topK	topK(N)(column)
+topKWeighted	topKWeighted(N)(column, weight)
+uniq	uniq(x[, ...])
+uniqCombined	uniqCombined(HLL_precision)(x[, ...])
+uniqCombined64	uniqCombined64(HLL_precision)(x[, ...])
+uniqExact	uniqExact(x[, ...])
+uniqHLL12	uniqHLL12(x[, ...])
+uniqTheta	uniqTheta(x[, ...])
+uniqUpTo	
+varPop	varPop(x)
+varPopStable	varPopStable(x)
+varSamp	varSamp(x)
+varSampStable	varSampStable(x)
+welchTTest	welchTTest([confidence_level])(sample_data, sample_index)
+windowFunnel	
+[table_functions]
+SQLStandardValues
+arrowFlight
+arrowflight
+azureBlobStorage
+azureBlobStorageCluster
+bigquery
+cluster
+clusterAllReplicas
+cosn
+deltaLake
+deltaLakeAzure
+deltaLakeAzureCluster
+deltaLakeCluster
+deltaLakeLocal
+deltaLakeS3
+deltaLakeS3Cluster
+dictionary
+elasticsearch
+eval
+executable
+file
+fileCluster
+filesystem
+format
+fuzzJSON
+fuzzQuery
+gcs
+generateRandom
+generateSeries
+generate_series
+hdfs
+hdfsCluster
+hive
+hudi
+hudiCluster
+iceberg
+icebergAzure
+icebergAzureCluster
+icebergCluster
+icebergHDFS
+icebergHDFSCluster
+icebergLocal
+icebergLocalCluster
+icebergS3
+icebergS3Cluster
+input
+jdbc
+loop
+merge
+mergeTreeAnalyzeIndexes
+mergeTreeAnalyzeIndexesUUID
+mergeTreeCodecBlockCounts
+mergeTreeIndex
+mergeTreeProjection
+mergeTreeTextIndex
+mongodb
+mysql
+null
+numbers
+numbers_mt
+obfuscate
+odbc
+oss
+paimon
+paimonAzure
+paimonAzureCluster
+paimonCluster
+paimonHDFS
+paimonHDFSCluster
+paimonLocal
+paimonS3
+paimonS3Cluster
+postgresql
+primes
+prometheusQuery
+prometheusQueryRange
+redis
+remote
+remoteSecure
+s3
+s3Cluster
+sqlite
+timeSeriesData
+timeSeriesMetricFamilies
+timeSeriesMetrics
+timeSeriesSamples
+timeSeriesSelector
+timeSeriesTags
+timeSeriesTimeRanges
+traceView
+url
+urlCluster
+values
+view
+viewExplain
+viewIfPermitted
+ytsaurus
+zeros
+zeros_mt
+[combinators]
+ArgMax
+ArgMin
+Array
+Distinct
+ForEach
+If
+Map
+Merge
+Null
+OrDefault
+OrNull
+Resample
+SimpleState
+State
+Tuple
+[types]
+AggregateFunction
+Array
+BFloat16
+BIGINT
+BIGINT SIGNED
+BIGINT UNSIGNED
+BINARY
+BINARY LARGE OBJECT
+BINARY VARYING
+BIT
+BLOB
+BYTE
+BYTEA
+Bool
+CHAR
+CHAR LARGE OBJECT
+CHAR VARYING
+CHARACTER
+CHARACTER LARGE OBJECT
+CHARACTER VARYING
+CLOB
+DEC
+DOUBLE
+DOUBLE PRECISION
+Date
+Date32
+DateTime
+DateTime32
+DateTime64
+Decimal
+Decimal128
+Decimal256
+Decimal32
+Decimal64
+Dynamic
+ENUM
+Enum
+Enum16
+Enum8
+FIXED
+FLOAT
+FixedString
+Float32
+Float64
+GEOMETRY
+Geometry
+INET4
+INET6
+INT
+INT SIGNED
+INT UNSIGNED
+INT1
+INT1 SIGNED
+INT1 UNSIGNED
+INTEGER
+INTEGER SIGNED
+INTEGER UNSIGNED
+IPv4
+IPv6
+Int128
+Int16
+Int256
+Int32
+Int64
+Int8
+IntervalDay
+IntervalHour
+IntervalMicrosecond
+IntervalMillisecond
+IntervalMinute
+IntervalMonth
+IntervalNanosecond
+IntervalQuarter
+IntervalSecond
+IntervalWeek
+IntervalYear
+JSON
+LONGBLOB
+LONGTEXT
+LineString
+LowCardinality
+MEDIUMBLOB
+MEDIUMINT
+MEDIUMINT SIGNED
+MEDIUMINT UNSIGNED
+MEDIUMTEXT
+Map
+MultiLineString
+MultiPoint
+MultiPolygon
+NATIONAL CHAR
+NATIONAL CHAR VARYING
+NATIONAL CHARACTER
+NATIONAL CHARACTER LARGE OBJECT
+NATIONAL CHARACTER VARYING
+NCHAR
+NCHAR LARGE OBJECT
+NCHAR VARYING
+NUMERIC
+NVARCHAR
+Nested
+Nothing
+Nullable
+Point
+Polygon
+QBit
+REAL
+Ring
+SET
+SIGNED
+SINGLE
+SMALLINT
+SMALLINT SIGNED
+SMALLINT UNSIGNED
+SimpleAggregateFunction
+String
+TEXT
+TIMESTAMP
+TINYBLOB
+TINYINT
+TINYINT SIGNED
+TINYINT UNSIGNED
+TINYTEXT
+Time
+Time64
+Tuple
+UInt128
+UInt16
+UInt256
+UInt32
+UInt64
+UInt8
+UNSIGNED
+UUID
+VARBINARY
+VARCHAR
+VARCHAR2
+Variant
+YEAR
+bool
+boolean
+[table_engines]
+AggregatingMergeTree
+Alias
+ArrowFlight
+AzureBlobStorage
+AzureQueue
+BigQuery
+Buffer
+COSN
+CoalescingMergeTree
+CollapsingMergeTree
+DeltaLake
+DeltaLakeAzure
+DeltaLakeLocal
+DeltaLakeS3
+Dictionary
+Distributed
+Elasticsearch
+EmbeddedRocksDB
+Executable
+ExecutablePool
+File
+FileLog
+FuzzJSON
+FuzzQuery
+GCS
+GenerateRandom
+GraphiteMergeTree
+HDFS
+Hive
+Hudi
+Iceberg
+IcebergAzure
+IcebergHDFS
+IcebergLocal
+IcebergS3
+JDBC
+Join
+Kafka
+KeeperMap
+Log
+Loop
+MaterializedPostgreSQL
+MaterializedView
+Memory
+Merge
+MergeTree
+MongoDB
+MySQL
+NATS
+Null
+ODBC
+OSS
+Obfuscate
+Paimon
+PaimonAzure
+PaimonHDFS
+PaimonLocal
+PaimonS3
+PostgreSQL
+QueryRunner
+RabbitMQ
+Redis
+Remote
+RemoteSecure
+ReplacingMergeTree
+ReplicatedAggregatingMergeTree
+ReplicatedCoalescingMergeTree
+ReplicatedCollapsingMergeTree
+ReplicatedGraphiteMergeTree
+ReplicatedMergeTree
+ReplicatedReplacingMergeTree
+ReplicatedSummingMergeTree
+ReplicatedVersionedCollapsingMergeTree
+S3
+S3Queue
+SQLite
+Set
+StripeLog
+SummingMergeTree
+TimeSeries
+TinyLog
+URL
+VersionedCollapsingMergeTree
+View
+YTsaurus
+[database_engines]
+Atomic
+Backup
+Cluster
+DataLakeCatalog
+Dictionary
+Filesystem
+HDFS
+MaterializedPostgreSQL
+Memory
+MySQL
+Ordinary
+Overlay
+PostgreSQL
+Remote
+RemoteSecure
+Replicated
+S3
+SQLite
+URL
+[formats]
+Arrow
+ArrowStream
+Avro
+AvroConfluent
+BSONEachRow
+Buffers
+CSV
+CSVWithNames
+CSVWithNamesAndTypes
+CapnProto
+CustomSeparated
+CustomSeparatedIgnoreSpaces
+CustomSeparatedIgnoreSpacesWithNames
+CustomSeparatedIgnoreSpacesWithNamesAndTypes
+CustomSeparatedWithNames
+CustomSeparatedWithNamesAndTypes
+DWARF
+Form
+Freeform
+GeoJSON
+Hash
+HiveText
+JSON
+JSONAsObject
+JSONAsString
+JSONColumns
+JSONColumnsWithMetadata
+JSONCompact
+JSONCompactColumns
+JSONCompactEachRow
+JSONCompactEachRowWithNames
+JSONCompactEachRowWithNamesAndTypes
+JSONCompactEachRowWithProgress
+JSONCompactStrings
+JSONCompactStringsEachRow
+JSONCompactStringsEachRowWithNames
+JSONCompactStringsEachRowWithNamesAndTypes
+JSONCompactStringsEachRowWithProgress
+JSONEachRow
+JSONEachRowWithProgress
+JSONL
+JSONLines
+JSONObjectEachRow
+JSONStrings
+JSONStringsEachRow
+JSONStringsEachRowWithProgress
+LineAsString
+LineAsStringWithNames
+LineAsStringWithNamesAndTypes
+MD
+Markdown
+MsgPack
+MySQLDump
+MySQLWire
+NDJSON
+Native
+Npy
+Null
+ODBCDriver2
+ORC
+One
+PNG
+Parquet
+ParquetMetadata
+PostgreSQLWire
+Pretty
+PrettyCompact
+PrettyCompactMonoBlock
+PrettyCompactNoEscapes
+PrettyCompactNoEscapesMonoBlock
+PrettyJSONEachRow
+PrettyJSONLines
+PrettyMonoBlock
+PrettyNDJSON
+PrettyNoEscapes
+PrettyNoEscapesMonoBlock
+PrettySpace
+PrettySpaceMonoBlock
+PrettySpaceNoEscapes
+PrettySpaceNoEscapesMonoBlock
+Prometheus
+Protobuf
+ProtobufList
+ProtobufSingle
+Puffin
+PuffinMetadata
+Raw
+RawBLOB
+RawWithNames
+RawWithNamesAndTypes
+Regexp
+RowBinary
+RowBinaryWithDefaults
+RowBinaryWithNames
+RowBinaryWithNamesAndTypes
+RowBinaryWithNamesAndTypesAndDefaults
+SQLInsert
+SQLite
+TSKV
+TSV
+TSVRaw
+TSVRawWithNames
+TSVRawWithNamesAndTypes
+TSVWithNames
+TSVWithNamesAndTypes
+TabSeparated
+TabSeparatedRaw
+TabSeparatedRawWithNames
+TabSeparatedRawWithNamesAndTypes
+TabSeparatedWithNames
+TabSeparatedWithNamesAndTypes
+Template
+TemplateIgnoreSpaces
+Values
+Vertical
+Vortex
+XML
+[settings]
+adaptive_aggregator_disable_thaw
+adaptive_aggregator_freeze_threshold
+adaptive_aggregator_freeze_threshold_bytes
+add_http_cors_header
+additional_result_filter
+additional_table_filters
+aggregate_function_input_format
+aggregate_functions_null_for_empty
+aggregation_in_order_max_block_bytes
+aggregation_memory_efficient_merge_threads
+ai_function_allow_insecure_endpoint
+ai_function_embedding_default_credentials
+ai_function_embedding_max_batch_size
+ai_function_max_api_calls_per_query
+ai_function_max_concurrent_requests_per_thread
+ai_function_max_input_tokens_per_query
+ai_function_max_output_tokens_per_query
+ai_function_max_retries
+ai_function_request_timeout_sec
+ai_function_retry_initial_delay_ms
+ai_function_text_default_credentials
+ai_function_throw_on_error
+ai_function_throw_on_quota_exceeded
+allow_aggregate_partitions_independently
+allow_ai_functions
+allow_archive_path_syntax
+allow_asynchronous_read_from_io_pool_for_merge_tree
+allow_block_nested_loop_join
+allow_calculating_subcolumns_sizes_for_merge_tree_reading
+allow_changing_replica_until_first_data_packet
+allow_correlated_subqueries
+allow_create_index_without_type
+allow_creating_set_partitions_independently
+allow_custom_error_code_in_throwif
+allow_database_glue_catalog
+allow_database_iceberg
+allow_database_unity_catalog
+allow_ddl
+allow_delta_lake_create_table
+allow_delta_lake_writes
+allow_deprecated_database_ordinary
+allow_deprecated_error_prone_window_functions
+allow_deprecated_syntax_for_merge_tree
+allow_distinct_partitions_independently
+allow_distributed_ddl
+allow_drop_detached
+allow_dynamic_type_in_join_keys
+allow_executable_tables
+allow_execute_multiif_columnar
+allow_experimental_ai_functions
+allow_experimental_cleanup_old_data_files_compaction
+allow_experimental_correlated_subqueries
+allow_experimental_database_glue_catalog
+allow_experimental_database_hms_catalog
+allow_experimental_database_iceberg
+allow_experimental_database_materialized_postgresql
+allow_experimental_database_paimon_rest_catalog
+allow_experimental_database_unity_catalog
+allow_experimental_delta_lake_writes
+allow_experimental_eval_table_function
+allow_experimental_expire_snapshots
+allow_experimental_full_text_index
+allow_experimental_funnel_functions
+allow_experimental_geo_types_in_iceberg
+allow_experimental_hash_functions
+allow_experimental_iceberg_compaction
+allow_experimental_insert_into_iceberg
+allow_experimental_join_right_table_sorting
+allow_experimental_json_lazy_type_hints
+allow_experimental_kafka_offsets_storage_in_keeper
+allow_experimental_kusto_dialect
+allow_experimental_lateral_join
+allow_experimental_lightweight_delete
+allow_experimental_lightweight_update
+allow_experimental_materialized_postgresql_table
+allow_experimental_nlp_functions
+allow_experimental_nullable_tuple_type
+allow_experimental_object_storage_queue_hive_partitioning
+allow_experimental_paimon_storage_engine
+allow_experimental_parallel_reading_from_replicas
+allow_experimental_polyglot_dialect
+allow_experimental_projection_optimization
+allow_experimental_prql_dialect
+allow_experimental_shuffle_query
+allow_experimental_statistics
+allow_experimental_time_series_aggregate_functions
+allow_experimental_time_series_table
+allow_experimental_time_time64_type
+allow_experimental_ts_to_grid_aggregate_function
+allow_experimental_unique_key
+allow_experimental_url_wildcard_from_index_pages
+allow_experimental_ytsaurus_dictionary_source
+allow_experimental_ytsaurus_table_engine
+allow_experimental_ytsaurus_table_function
+allow_expire_snapshots
+allow_fuzz_query_functions
+allow_general_join_planning
+allow_geo_types_in_iceberg
+allow_get_client_http_header
+allow_hyperscan
+allow_iceberg_remove_orphan_files
+allow_insert_into_iceberg
+allow_introspection_functions
+allow_join_right_table_sorting
+allow_kafka_offsets_storage_in_keeper
+allow_key_condition_coalesce_rewrite
+allow_limit_by_partitions_independently
+allow_lossy_numeric_supertype
+allow_materialized_view_with_bad_select
+allow_metadata_only_named_tuple_alter
+allow_minmax_index_for_json
+allow_non_metadata_alters
+allow_nonconst_timezone_arguments
+allow_nondeterministic_mutations
+allow_nondeterministic_optimize_skip_unused_shards
+allow_nullable_tuple_in_extracted_subcolumns
+allow_parallel_distinct
+allow_prefetched_read_pool_for_local_filesystem
+allow_prefetched_read_pool_for_remote_filesystem
+allow_preliminary_distinct_abandoning
+allow_push_predicate_ast_for_distributed_subqueries
+allow_push_predicate_when_subquery_contains_with
+allow_rank_dense_rank_arguments
+allow_reorder_prewhere_conditions
+allow_replace_partition_from_empty_source
+allow_reserved_column_names
+allow_server_credentials_in_user_queries
+allow_settings_after_format_in_insert
+allow_simdjson
+allow_special_bool_values_inside_variant
+allow_special_serialization_kinds_in_output_formats
+allow_statistic_optimize
+allow_statistics
+allow_statistics_optimize
+allow_suspicious_codecs
+allow_suspicious_fixed_string_types
+allow_suspicious_indexes
+allow_suspicious_indices
+allow_suspicious_low_cardinality_types
+allow_suspicious_primary_key
+allow_suspicious_ttl_expressions
+allow_suspicious_types_in_group_by
+allow_suspicious_types_in_order_by
+allow_suspicious_variant_types
+allow_unrestricted_reads_from_keeper
+allow_url_wildcard_from_index_pages
+allow_window_partitions_independently
+alter_move_to_space_execute_async
+alter_partition_verbose_result
+alter_sync
+alter_update_mode
+analyze_index_with_multiple_key_columns_per_condition
+analyze_index_with_space_filling_curves
+analyzer_compatibility_allow_compound_identifiers_in_unflatten_nested
+analyzer_compatibility_allow_cte_redefinition
+analyzer_compatibility_allow_non_aggregate_in_having
+analyzer_compatibility_apply_final_to_all_joined_tables
+analyzer_compatibility_join_using_top_level_identifier
+analyzer_compatibility_multiple_joins_qualify_column_names
+analyzer_compatibility_prefer_alias_over_subcolumn
+analyzer_inline_views
+anti_join_include_columns_from_both_sides
+any_join_distinct_right_table_keys
+apply_deleted_mask
+apply_mutations_on_fly
+apply_patch_parts
+apply_patch_parts_join_cache_buckets
+apply_prewhere_after_final
+apply_row_policy_after_final
+apply_settings_from_server
+apply_string_filters_during_scan
+archive_adaptive_buffer_max_size_bytes
+array_count_legacy_uint32_result
+arrow_flight_request_descriptor_type
+arrow_flight_request_timeout_sec
+ast_fuzzer_any_query
+ast_fuzzer_oracle
+ast_fuzzer_runs
+asterisk_include_alias_columns
+asterisk_include_materialized_columns
+asterisk_include_virtual_columns
+async_insert
+async_insert_busy_timeout_decrease_rate
+async_insert_busy_timeout_increase_rate
+async_insert_busy_timeout_max_ms
+async_insert_busy_timeout_min_ms
+async_insert_busy_timeout_ms
+async_insert_deduplicate
+async_insert_max_data_size
+async_insert_max_query_number
+async_insert_poll_timeout_ms
+async_insert_select_as_async_insert
+async_insert_use_adaptive_busy_timeout
+async_insert_use_deduplication_cache
+async_query_sending_for_remote
+async_socket_for_remote
+automatic_parallel_replicas_ignore_thresholds
+automatic_parallel_replicas_max_duplicated_read_ratio
+automatic_parallel_replicas_min_bytes_per_replica
+automatic_parallel_replicas_mode
+automatic_parallel_replicas_remember_boundary
+automatic_parallel_replicas_statistics_drift_ratio
+automatic_parallel_replicas_undecided_retry_after_executions
+azure_allow_parallel_part_upload
+azure_check_objects_after_upload
+azure_connect_timeout_ms
+azure_create_new_file_on_insert
+azure_ignore_file_doesnt_exist
+azure_list_object_keys_size
+azure_max_blocks_in_multipart_upload
+azure_max_get_burst
+azure_max_get_rps
+azure_max_inflight_parts_for_one_file
+azure_max_put_burst
+azure_max_put_rps
+azure_max_redirects
+azure_max_single_part_copy_size
+azure_max_single_part_upload_size
+azure_max_single_read_retries
+azure_max_unexpected_write_error_retries
+azure_max_upload_part_size
+azure_min_upload_part_size
+azure_request_timeout_ms
+azure_sdk_max_retries
+azure_sdk_retry_initial_backoff_ms
+azure_sdk_retry_max_backoff_ms
+azure_skip_empty_files
+azure_skip_hidden_files
+azure_strict_upload_part_size
+azure_throw_on_zero_files_match
+azure_truncate_on_insert
+azure_upload_part_size_multiply_factor
+azure_upload_part_size_multiply_parts_count_threshold
+azure_use_adaptive_timeouts
+azure_validate_etag_on_read
+backup_restore_batch_size_for_keeper_multi
+backup_restore_batch_size_for_keeper_multiread
+backup_restore_failure_after_host_disconnected_for_seconds
+backup_restore_finish_timeout_after_error_sec
+backup_restore_keeper_fault_injection_probability
+backup_restore_keeper_fault_injection_seed
+backup_restore_keeper_max_retries
+backup_restore_keeper_max_retries_while_handling_error
+backup_restore_keeper_max_retries_while_initializing
+backup_restore_keeper_retry_initial_backoff_ms
+backup_restore_keeper_retry_max_backoff_ms
+backup_restore_keeper_value_max_size
+backup_restore_s3_retry_attempts
+backup_restore_s3_retry_initial_backoff_ms
+backup_restore_s3_retry_jitter_factor
+backup_restore_s3_retry_max_backoff_ms
+backup_s3_expired_token_retry_timeout_ms
+backup_slow_all_threads_after_retryable_s3_error
+bool_false_representation
+bool_true_representation
+cache_warmer_threads
+calculate_text_stack_trace
+cancel_http_readonly_queries_on_client_close
+cascades_aggregation_pushdown
+cast_ipv4_ipv6_default_on_conversion_error
+cast_keep_nullable
+cast_string_to_date_time_mode
+cast_string_to_dynamic_use_inference
+cast_string_to_variant_use_inference
+check_conversion_from_numbers_to_enum
+check_named_collection_dependencies
+check_query_single_value_result
+check_referential_table_dependencies
+check_table_dependencies
+checksum_on_read
+cloud_mode
+cloud_mode_engine
+cluster_for_parallel_replicas
+cluster_function_process_archive_on_multiple_nodes
+cluster_function_wait_for_replica_ms
+cluster_table_function_buckets_batch_size
+cluster_table_function_pushed_down_filter
+cluster_table_function_split_by_split_offsets
+cluster_table_function_split_granularity
+collect_hash_table_stats_during_aggregation
+collect_hash_table_stats_during_joins
+column_names_for_schema_inference
+columns_cache_max_bytes_to_write_to_cache
+columns_cache_max_estimated_bytes_to_write_to_cache
+compatibility
+compatibility_ignore_auto_increment_in_create_table
+compatibility_ignore_collation_in_create_table
+compatibility_s3_presigned_url_query_in_path
+compile_aggregate_expressions
+compile_expressions
+compile_regular_expressions
+compile_sort_description
+compression
+connect_timeout
+connect_timeout_with_failover_ms
+connect_timeout_with_failover_secure_ms
+connection_pool_max_wait_ms
+connections_with_failover_max_tries
+convert_query_to_cnf
+correlated_subqueries_default_join_kind
+correlated_subqueries_substitute_equivalent_expressions
+correlated_subqueries_use_in_memory_buffer
+count_distinct_implementation
+count_matches_stop_at_empty_match
+create_if_not_exists
+create_index_ignore_unique
+create_replicated_merge_tree_fault_injection_probability
+create_table_empty_primary_key_by_default
+create_token_default_ttl_seconds
+cross_join_min_bytes_to_compress
+cross_join_min_rows_to_compress
+cross_to_inner_join_rewrite
+data_type_default_nullable
+database
+database_atomic_wait_for_drop_and_detach_synchronously
+database_datalake_require_metadata_access
+database_replicated_allow_explicit_uuid
+database_replicated_allow_heavy_create
+database_replicated_allow_only_replicated_engine
+database_replicated_allow_replicated_engine_arguments
+database_replicated_always_detach_permanently
+database_replicated_enforce_synchronous_settings
+database_replicated_initial_query_timeout_sec
+database_shared_drop_table_delay_seconds
+date_time_64_output_format_cut_trailing_zeros_align_to_groups_of_thousands
+date_time_input_format
+date_time_output_format
+date_time_overflow_behavior
+dead_blobs_to_delay_insert
+dead_blobs_to_throw_insert
+decimal_check_overflow
+deduplicate_blocks_in_dependent_materialized_views
+deduplicate_insert
+deduplicate_insert_select
+default_format
+default_materialized_view_sql_security
+default_max_bytes_in_join
+default_normal_view_sql_security
+default_table_engine
+default_temporary_table_engine
+default_view_definer
+defer_partition_pruning_after_final
+delta_lake_accurate_write_cast
+delta_lake_enable_engine_predicate
+delta_lake_enable_expression_visitor_logging
+delta_lake_insert_max_bytes_in_data_file
+delta_lake_insert_max_rows_in_data_file
+delta_lake_log_metadata
+delta_lake_reload_schema_for_consistency
+delta_lake_snapshot_end_version
+delta_lake_snapshot_start_version
+delta_lake_snapshot_version
+delta_lake_throw_on_engine_predicate_error
+describe_compact_output
+describe_include_subcolumns
+describe_include_virtual_columns
+dialect
+dictionary_lazy_load
+dictionary_use_async_executor
+dictionary_validate_primary_key_type
+discard_query_data
+distinct_overflow_mode
+distributed_aggregation_memory_efficient
+distributed_background_insert_batch
+distributed_background_insert_max_sleep_time_ms
+distributed_background_insert_sleep_time_ms
+distributed_background_insert_split_batch_on_failure
+distributed_background_insert_timeout
+distributed_cache_alignment
+distributed_cache_bypass_connection_pool
+distributed_cache_client_id
+distributed_cache_connect_backoff_max_ms
+distributed_cache_connect_backoff_min_ms
+distributed_cache_connect_max_tries
+distributed_cache_connect_timeout_ms
+distributed_cache_credentials_refresh_period_seconds
+distributed_cache_data_packet_ack_window
+distributed_cache_discard_connection_if_unread_data
+distributed_cache_fetch_metrics_only_from_current_az
+distributed_cache_file_cache_name
+distributed_cache_log_mode
+distributed_cache_max_unacked_inflight_packets
+distributed_cache_min_bytes_for_seek
+distributed_cache_min_inflight_bytes_to_discard_connection
+distributed_cache_min_inflight_bytes_to_discard_connection_on_seek
+distributed_cache_pool_behaviour_on_limit
+distributed_cache_prefer_bigger_buffer_size
+distributed_cache_read_only_from_current_az
+distributed_cache_read_request_max_tries
+distributed_cache_receive_response_wait_milliseconds
+distributed_cache_receive_timeout_milliseconds
+distributed_cache_receive_timeout_ms
+distributed_cache_registry_show_certificate_and_signature
+distributed_cache_send_timeout_ms
+distributed_cache_tcp_keep_alive_timeout_ms
+distributed_cache_throw_on_error
+distributed_cache_use_clients_cache_for_read
+distributed_cache_wait_connection_from_pool_milliseconds
+distributed_cache_write_request_max_tries
+distributed_connections_pool_size
+distributed_ddl_entry_format_version
+distributed_ddl_output_mode
+distributed_ddl_task_timeout
+distributed_directory_monitor_batch_inserts
+distributed_directory_monitor_max_sleep_time_ms
+distributed_directory_monitor_sleep_time_ms
+distributed_directory_monitor_split_batch_on_failure
+distributed_foreground_insert
+distributed_group_by_no_merge
+distributed_group_by_top_k
+distributed_index_analysis
+distributed_index_analysis_for_non_shared_merge_tree
+distributed_index_analysis_only_on_coordinator
+distributed_insert_skip_read_only_replicas
+distributed_plan_default_reader_bucket_count
+distributed_plan_default_shuffle_join_bucket_count
+distributed_plan_exchange_compression_method
+distributed_plan_exchange_zstd_compression_level
+distributed_plan_execute_locally
+distributed_plan_fallback_to_local_execution
+distributed_plan_force_exchange_kind
+distributed_plan_force_shuffle_aggregation
+distributed_plan_join_runtime_filters
+distributed_plan_max_buffered_log_rows
+distributed_plan_max_rows_to_broadcast
+distributed_plan_min_rows_per_reader
+distributed_plan_optimize_exchanges
+distributed_plan_partial_aggregation_before_shuffle
+distributed_plan_prefer_replicas_over_workers
+distributed_plan_read_in_order
+distributed_plan_worker_cluster
+distributed_plan_workers_num
+distributed_plan_workers_provisioning_timeout_ms
+distributed_product_mode
+distributed_push_down_limit
+distributed_replica_error_cap
+distributed_replica_error_half_life
+distributed_replica_max_ignored_errors
+do_not_merge_across_partitions_select_final
+dynamic_disk_allow_from_env
+dynamic_disk_allow_from_zk
+dynamic_disk_allow_include
+dynamic_throw_on_type_mismatch
+empty_result_for_aggregation_by_constant_keys_on_empty_set
+empty_result_for_aggregation_by_empty_set
+enable_adaptive_aggregator
+enable_adaptive_memory_spill_scheduler
+enable_add_distinct_to_in_subqueries
+enable_automatic_decision_for_merging_across_partitions_for_final
+enable_blob_storage_log
+enable_blob_storage_log_for_read_operations
+enable_cascades_optimizer
+enable_cleanup_old_data_files_compaction
+enable_database_hms_catalog
+enable_database_materialized_postgresql
+enable_database_paimon_rest_catalog
+enable_early_constant_folding
+enable_elasticsearch
+enable_eval_table_function
+enable_extended_results_for_datetime_functions
+enable_filesystem_cache
+enable_filesystem_cache_log
+enable_filesystem_cache_on_write_operations
+enable_filesystem_read_prefetches_log
+enable_fixed_and_packed_string_keys_in_aggregation
+enable_full_text_index
+enable_function_early_short_circuit
+enable_funnel_functions
+enable_gdeflate_codec
+enable_global_with_statement
+enable_group_by_top_k_dynamic_filtering
+enable_group_by_top_k_optimization
+enable_hash_join_row_store
+enable_hdfs_pread
+enable_http_compression
+enable_identifier_resolve_cache
+enable_ipcrypt
+enable_job_stack_trace
+enable_join_fixed_hash_table_conversion
+enable_join_key_only_hash_tables
+enable_join_runtime_filters
+enable_join_runtime_filters_index_analysis
+enable_join_seal_gated_reading
+enable_join_transitive_predicates
+enable_json_ast_dialect
+enable_json_lazy_type_hints
+enable_kusto_dialect
+enable_lateral_join
+enable_lazy_columns_replication
+enable_lightweight_delete
+enable_lightweight_update
+enable_logsql_dialect
+enable_materialized_cte
+enable_materialized_postgresql_table
+enable_memory_bound_merging_of_aggregation_results
+enable_multiple_prewhere_read_steps
+enable_named_columns_in_function_tuple
+enable_nullable_tuple_type
+enable_object_storage_queue_hive_partitioning
+enable_optimize_predicate_expression_to_final_subquery
+enable_order_by_all
+enable_packed_string_keys_in_aggregation
+enable_packed_string_keys_in_hash_join
+enable_paimon_storage_engine
+enable_parallel_blocks_marshalling
+enable_parallel_replicas
+enable_parallel_single_level_merge
+enable_parallel_single_level_merge_by_index
+enable_parsing_to_custom_serialization
+enable_pco_codec
+enable_polyglot_dialect
+enable_positional_arguments
+enable_positional_arguments_for_projections
+enable_producing_buckets_out_of_order_in_aggregation
+enable_prql_dialect
+enable_quantized_codec
+enable_reads_from_columns_cache
+enable_reads_from_query_cache
+enable_reads_from_query_cache_on_disk
+enable_robin_hood_hash_for_joins
+enable_s3_requests_logging
+enable_scalar_subquery_optimization
+enable_scopes_for_with_statement
+enable_shared_storage_snapshot_in_query
+enable_sharing_sets_for_mutations
+enable_software_prefetch_in_aggregation
+enable_software_prefetch_in_join
+enable_streaming_queries
+enable_subcolumn_codecs
+enable_sz3_codec
+enable_time_series_aggregate_functions
+enable_time_series_table
+enable_time_time64_type
+enable_trino_dialect
+enable_unaligned_array_join
+enable_unique_key
+enable_url_encoding
+enable_vertical_final
+enable_writes_to_columns_cache
+enable_writes_to_query_cache
+enable_writes_to_query_cache_on_disk
+enable_xgboost
+enable_ytsaurus_dictionary_source
+enable_ytsaurus_table_engine
+enable_ytsaurus_table_function
+enable_zxc_codec
+enforce_strict_identifier_format
+engine_file_allow_create_multiple_files
+engine_file_empty_if_not_exists
+engine_file_skip_empty_files
+engine_file_truncate_on_insert
+engine_url_skip_empty_files
+errors_output_format
+evaluation_time
+exact_rows_before_limit
+except_default_mode
+exclude_materialize_skip_indexes_on_insert
+execute_exists_as_scalar_subquery
+explain_query_plan_default
+explain_syntax_single_record
+external_storage_connect_timeout_sec
+external_storage_max_read_bytes
+external_storage_max_read_rows
+external_storage_push_down_limit
+external_storage_rw_timeout_sec
+external_table_functions_use_nulls
+external_table_strict_query
+extract_key_value_pairs_max_pairs_per_row
+extract_kvp_max_pairs_per_row
+extremes
+fallback_to_stale_replicas_for_distributed_queries
+file_like_engine_default_partition_strategy
+filesystem_cache_allow_background_download
+filesystem_cache_boundary_alignment
+filesystem_cache_enable_background_download_during_fetch
+filesystem_cache_enable_background_download_for_metadata_files_in_packed_storage
+filesystem_cache_name
+filesystem_cache_prefer_bigger_buffer_size
+filesystem_cache_reserve_space_wait_lock_timeout_milliseconds
+filesystem_cache_segments_batch_size
+filesystem_cache_verbose_logging
+filesystem_cache_wait_for_concurrent_download_timeout_milliseconds
+filesystem_prefetch_max_memory_usage
+filesystem_prefetch_min_bytes_for_single_read_task
+filesystem_prefetch_step_bytes
+filesystem_prefetch_step_marks
+filesystem_prefetches_limit
+filter
+final
+finalize_projection_parts_synchronously
+flatten_nested
+force_aggregate_partitions_independently
+force_aggregation_in_order
+force_creating_set_partitions_independently
+force_data_skipping_indexes
+force_data_skipping_indices
+force_distinct_partitions_independently
+force_grouping_standard_compatibility
+force_index_by_date
+force_optimize_projection
+force_optimize_projection_name
+force_optimize_skip_unused_shards
+force_optimize_skip_unused_shards_nesting
+force_primary_key
+force_read_through_distributed_cache
+force_remove_data_recursively_on_drop
+force_window_partitions_independently
+force_write_through_distributed_cache
+format
+format_avro_schema_registry_connection_timeout
+format_avro_schema_registry_max_retries
+format_avro_schema_registry_receive_timeout
+format_avro_schema_registry_retry_initial_backoff_ms
+format_avro_schema_registry_send_timeout
+format_avro_schema_registry_url
+format_binary_max_array_size
+format_binary_max_object_size
+format_binary_max_string_size
+format_capn_proto_enum_comparising_mode
+format_capn_proto_max_message_size
+format_capn_proto_use_autogenerated_schema
+format_csv_allow_double_quotes
+format_csv_allow_single_quotes
+format_csv_delimiter
+format_csv_null_representation
+format_custom_escaping_rule
+format_custom_field_delimiter
+format_custom_result_after_delimiter
+format_custom_result_before_delimiter
+format_custom_row_after_delimiter
+format_custom_row_before_delimiter
+format_custom_row_between_delimiter
+format_display_secrets_in_show_and_select
+format_geojson_validate_geometry
+format_hive_text_rows_delimiter
+format_json_object_each_row_column_for_object_name
+format_protobuf_use_autogenerated_schema
+format_regexp
+format_regexp_escaping_rule
+format_regexp_skip_unmatched
+format_schema
+format_schema_message_name
+format_schema_source
+format_template_resultset
+format_template_resultset_format
+format_template_row
+format_template_row_format
+format_template_rows_between_delimiter
+format_tsv_null_representation
+formatdatetime_e_with_space_padding
+formatdatetime_f_prints_scale_number_of_digits
+formatdatetime_f_prints_single_zero
+formatdatetime_format_without_leading_zeros
+formatdatetime_parsedatetime_m_is_month_name
+framing_output_format
+fsync_metadata
+function_base58_max_input_size
+function_date_trunc_return_type_behavior
+function_json_value_return_type_allow_complex
+function_json_value_return_type_allow_nullable
+function_locate_has_mysql_compatible_argument_order
+function_range_max_elements_in_block
+function_sleep_max_microseconds_per_block
+function_visible_width_behavior
+functions_h3_default_if_invalid
+geo_distance_returns_float64_on_float64_arguments
+geotoh3_argument_order
+get_zookeeper_lock_acquire_timeout_ms
+glob_expansion_max_elements
+grace_hash_join_initial_buckets
+grace_hash_join_max_buckets
+group_by_overflow_mode
+group_by_top_k_optimization_observation_rows
+group_by_top_k_optimization_shared_boundary
+group_by_two_level_threshold
+group_by_two_level_threshold_bytes
+group_by_use_nulls
+h3togeo_lon_lat_result_order
+handshake_timeout_ms
+hash_join_layout
+hdfs_create_new_file_on_insert
+hdfs_ignore_file_doesnt_exist
+hdfs_replication
+hdfs_skip_empty_files
+hdfs_skip_hidden_files
+hdfs_throw_on_zero_files_match
+hdfs_truncate_on_insert
+hedged_connection_timeout_ms
+highlight_max_matches_per_row
+hnsw_candidate_list_size_for_search
+hsts_max_age
+http_allow_database_as_path
+http_allow_filters_as_path
+http_allow_filters_as_unrecognized_url_parameters
+http_allow_table_as_file
+http_connection_timeout
+http_headers_progress_interval_ms
+http_headers_read_timeout
+http_make_head_request
+http_max_field_name_size
+http_max_field_value_size
+http_max_fields
+http_max_multipart_form_data_size
+http_max_request_header_size
+http_max_request_param_data_size
+http_max_tries
+http_max_uri_size
+http_native_compression_disable_checksumming_on_decompress
+http_receive_timeout
+http_response_buffer_size
+http_response_headers
+http_retry_initial_backoff_ms
+http_retry_max_backoff_ms
+http_send_timeout
+http_skip_not_found_url_for_globs
+http_wait_end_of_query
+http_write_exception_in_output_format
+http_x_clickhouse_format_overrides_output_format
+http_zlib_compression_level
+iceberg_compaction_commit_batch_size
+iceberg_compaction_data_cleanup
+iceberg_compaction_delay_bias
+iceberg_compaction_max_bytes_to_merge
+iceberg_compaction_max_rows_to_merge
+iceberg_data_file_size_lower_threshold_compaction
+iceberg_delete_data_on_drop
+iceberg_expire_default_max_ref_age_ms
+iceberg_expire_default_max_snapshot_age_ms
+iceberg_expire_default_min_snapshots_to_keep
+iceberg_insert_max_bytes_in_data_file
+iceberg_insert_max_data_files_in_upload
+iceberg_insert_max_partitions
+iceberg_insert_max_rows_in_data_file
+iceberg_insert_single_manifest_for_all_partitions
+iceberg_list_only_v_prefixed_metadata_files
+iceberg_manifest_min_count_to_compact
+iceberg_max_number_datafiles_to_compact
+iceberg_metadata_compression_method
+iceberg_metadata_log_level
+iceberg_metadata_staleness_ms
+iceberg_orphan_files_min_retention_seconds
+iceberg_orphan_files_older_than_seconds
+iceberg_snapshot_id
+iceberg_timestamp_ms
+iceberg_tolerate_conflicting_manifest_schemas
+idle_connection_timeout
+ignore_cold_parts_seconds
+ignore_data_skipping_indexes
+ignore_data_skipping_indices
+ignore_drop_queries_probability
+ignore_format_null_for_explain
+ignore_materialized_views_with_dropped_target_table
+ignore_on_cluster_for_replicated_access_entities_queries
+ignore_on_cluster_for_replicated_database
+ignore_on_cluster_for_replicated_handler_queries
+ignore_on_cluster_for_replicated_named_collections_queries
+ignore_on_cluster_for_replicated_udf_queries
+implicit_select
+implicit_table_at_top_level
+implicit_transaction
+inject_random_order_for_select_without_order_by
+input_format
+input_format_allow_errors_num
+input_format_allow_errors_ratio
+input_format_allow_seeks
+input_format_arrow_allow_missing_columns
+input_format_arrow_case_insensitive_column_matching
+input_format_arrow_skip_columns_with_unsupported_types_in_schema_inference
+input_format_avro_allow_missing_fields
+input_format_avro_null_as_default
+input_format_binary_decode_types_in_binary_format
+input_format_binary_max_type_complexity
+input_format_binary_read_json_as_string
+input_format_bson_skip_fields_with_unsupported_types_in_schema_inference
+input_format_capn_proto_skip_fields_with_unsupported_types_in_schema_inference
+input_format_column_name_matching_mode
+input_format_connection_handling
+input_format_csv_allow_cr_end_of_line
+input_format_csv_allow_variable_number_of_columns
+input_format_csv_allow_whitespace_or_tab_as_delimiter
+input_format_csv_arrays_as_nested_csv
+input_format_csv_deserialize_separate_columns_into_tuple
+input_format_csv_detect_header
+input_format_csv_empty_as_default
+input_format_csv_enum_as_number
+input_format_csv_missing_nullable_as_empty_string
+input_format_csv_skip_first_lines
+input_format_csv_skip_trailing_empty_lines
+input_format_csv_trim_whitespaces
+input_format_csv_try_infer_numbers_from_strings
+input_format_csv_try_infer_strings_from_quoted_tuples
+input_format_csv_use_best_effort_in_schema_inference
+input_format_csv_use_default_on_bad_values
+input_format_custom_allow_variable_number_of_columns
+input_format_custom_detect_header
+input_format_custom_skip_trailing_empty_lines
+input_format_defaults_for_omitted_fields
+input_format_force_null_for_omitted_fields
+input_format_freeform_max_search_steps
+input_format_geojson_unsupported_geometry_handling
+input_format_hive_text_allow_variable_number_of_columns
+input_format_hive_text_collection_items_delimiter
+input_format_hive_text_fields_delimiter
+input_format_hive_text_map_keys_delimiter
+input_format_import_nested_json
+input_format_ipv4_default_on_conversion_error
+input_format_ipv6_default_on_conversion_error
+input_format_json_compact_allow_variable_number_of_columns
+input_format_json_defaults_for_missing_elements_in_named_tuple
+input_format_json_empty_as_default
+input_format_json_ignore_unknown_keys_in_named_tuple
+input_format_json_ignore_unnecessary_fields
+input_format_json_infer_array_of_dynamic_from_array_of_different_types
+input_format_json_infer_incomplete_types_as_strings
+input_format_json_map_as_array_of_tuples
+input_format_json_max_depth
+input_format_json_max_object_size
+input_format_json_max_string_column_growth_step
+input_format_json_named_tuples_as_objects
+input_format_json_read_arrays_as_strings
+input_format_json_read_bools_as_numbers
+input_format_json_read_bools_as_strings
+input_format_json_read_numbers_as_strings
+input_format_json_read_objects_as_strings
+input_format_json_throw_on_bad_escape_sequence
+input_format_json_try_infer_named_tuples_from_objects
+input_format_json_try_infer_numbers_from_strings
+input_format_json_use_string_type_for_ambiguous_paths_in_named_tuples_inference_from_objects
+input_format_json_validate_types_from_metadata
+input_format_max_block_size_bytes
+input_format_max_block_wait_ms
+input_format_max_bytes_to_read_for_schema_inference
+input_format_max_rows_to_read_for_schema_inference
+input_format_msgpack_number_of_columns
+input_format_mysql_dump_map_column_names
+input_format_mysql_dump_table_name
+input_format_native_allow_types_conversion
+input_format_native_decode_types_in_binary_format
+input_format_null_as_default
+input_format_orc_allow_missing_columns
+input_format_orc_case_insensitive_column_matching
+input_format_orc_dictionary_as_low_cardinality
+input_format_orc_filter_push_down
+input_format_orc_reader_time_zone_name
+input_format_orc_row_batch_size
+input_format_orc_skip_columns_with_unsupported_types_in_schema_inference
+input_format_parallel_parsing
+input_format_parquet_allow_geoparquet_parser
+input_format_parquet_allow_missing_columns
+input_format_parquet_bloom_filter_push_down
+input_format_parquet_case_insensitive_column_matching
+input_format_parquet_detect_variant_by_structure
+input_format_parquet_dictionary_filter_push_down
+input_format_parquet_enable_json_parsing
+input_format_parquet_enable_row_group_prefetch
+input_format_parquet_filter_push_down
+input_format_parquet_footer_read_size
+input_format_parquet_local_file_min_bytes_for_seek
+input_format_parquet_local_time_as_utc
+input_format_parquet_max_block_size
+input_format_parquet_memory_high_watermark
+input_format_parquet_memory_low_watermark
+input_format_parquet_page_filter_push_down
+input_format_parquet_prefer_block_bytes
+input_format_parquet_preserve_order
+input_format_parquet_skip_columns_with_unsupported_types_in_schema_inference
+input_format_parquet_spatial_filter_push_down
+input_format_parquet_use_offset_index
+input_format_parquet_verify_checksums
+input_format_protobuf_flatten_google_wrappers
+input_format_protobuf_oneof_presence
+input_format_protobuf_skip_fields_with_unsupported_types_in_schema_inference
+input_format_read_datetime_number_as_raw_value
+input_format_record_errors_file_path
+input_format_skip_unknown_fields
+input_format_sqlite_table_name
+input_format_try_infer_dates
+input_format_try_infer_datetimes
+input_format_try_infer_datetimes_only_datetime64
+input_format_try_infer_exponent_floats
+input_format_try_infer_integers
+input_format_try_infer_variants
+input_format_tsv_allow_variable_number_of_columns
+input_format_tsv_crlf_end_of_line
+input_format_tsv_detect_header
+input_format_tsv_empty_as_default
+input_format_tsv_enum_as_number
+input_format_tsv_skip_first_lines
+input_format_tsv_skip_trailing_empty_lines
+input_format_tsv_use_best_effort_in_schema_inference
+input_format_values_accurate_types_of_literals
+input_format_values_deduce_templates_of_expressions
+input_format_values_interpret_expressions
+input_format_vortex_filter_push_down
+input_format_vortex_preserve_order
+input_format_with_names_use_header
+input_format_with_types_use_header
+insert_allow_materialized_columns
+insert_deduplicate
+insert_deduplication_token
+insert_distributed_one_random_shard
+insert_distributed_sync
+insert_distributed_timeout
+insert_keeper_fault_injection_probability
+insert_keeper_fault_injection_seed
+insert_keeper_max_retries
+insert_keeper_retry_initial_backoff_ms
+insert_keeper_retry_max_backoff_ms
+insert_null_as_default
+insert_quorum
+insert_quorum_parallel
+insert_quorum_timeout
+insert_shard_id
+insert_squashing_max_memory_ratio
+interactive_delay
+intersect_default_mode
+interval_output_format
+into_outfile_create_parent_directories
+jemalloc_collect_profile_samples_in_trace_log
+jemalloc_enable_profiler
+jemalloc_profile_text_collapsed_use_count
+jemalloc_profile_text_output_format
+jemalloc_profile_text_symbolize_with_inline
+join_algorithm
+join_any_take_last_row
+join_default_strictness
+join_on_disk_max_files_to_merge
+join_output_by_rowlist_perkey_rows_threshold
+join_overflow_mode
+join_runtime_bloom_filter_bytes
+join_runtime_bloom_filter_hash_functions
+join_runtime_bloom_filter_max_ratio_of_set_bits
+join_runtime_filter_blocks_to_skip_before_reenabling
+join_runtime_filter_exact_values_limit
+join_runtime_filter_from_fixed_hash_table
+join_runtime_filter_min_probe_rows
+join_runtime_filter_pass_ratio_threshold_for_disabling
+join_runtime_filter_size_from_hash_table_stats
+join_to_sort_maximum_table_rows
+join_to_sort_minimum_perkey_rows
+join_use_nulls
+joined_block_split_single_row
+joined_subquery_requires_alias
+json_extract_named_tuples_as_objects
+json_extract_use_cast_string_to_date_time_mode
+json_type_escape_dots_in_keys
+kafka_disable_num_consumers_limit
+kafka_max_wait_ms
+keeper_map_strict_mode
+keeper_max_retries
+keeper_retry_initial_backoff_ms
+keeper_retry_max_backoff_ms
+kill_throw_if_noop
+least_greatest_legacy_null_behavior
+legacy_array_join_function_nondeterministic_evaluation
+legacy_column_name_of_tuple_literal
+legacy_join_size_limits_trigger_spilling
+lightweight_delete_mode
+lightweight_deletes_sync
+limit
+load_balancing
+load_balancing_first_offset
+load_marks_asynchronously
+local_filesystem_read_method
+local_filesystem_read_prefetch
+lock_acquire_timeout
+log_comment
+log_formatted_queries
+log_processors_profiles
+log_profile_events
+log_queries
+log_queries_cut_to_length
+log_queries_min_query_duration_ms
+log_queries_min_type
+log_queries_probability
+log_query_plans
+log_query_plans_max_size
+log_query_settings
+log_query_threads
+log_query_views
+logsql_database
+logsql_message_column
+logsql_table
+logsql_time_column
+low_cardinality_allow_in_native_format
+low_cardinality_max_dictionary_size
+low_cardinality_use_single_dictionary_for_part
+low_priority_query_wait_time_ms
+make_distributed_plan
+materialize_skip_indexes_on_insert
+materialize_statistics_on_insert
+materialize_statistics_on_insert_max_table_size
+materialize_ttl_after_modify
+materialized_views_ignore_errors
+materialized_views_populate_atomically
+materialized_views_squash_parallel_inserts
+max_analyze_depth
+max_ast_depth
+max_ast_elements
+max_autoincrement_series
+max_backup_bandwidth
+max_block_size
+max_bytes_before_external_distinct
+max_bytes_before_external_group_by
+max_bytes_before_external_join
+max_bytes_before_external_set
+max_bytes_before_external_sort
+max_bytes_before_remerge_sort
+max_bytes_for_external_set_bloom_filter
+max_bytes_for_external_set_cache
+max_bytes_for_lazy_final
+max_bytes_in_distinct
+max_bytes_in_join
+max_bytes_in_set
+max_bytes_ratio_before_external_distinct
+max_bytes_ratio_before_external_group_by
+max_bytes_ratio_before_external_join
+max_bytes_ratio_before_external_set
+max_bytes_ratio_before_external_sort
+max_bytes_to_read
+max_bytes_to_read_leaf
+max_bytes_to_sort
+max_bytes_to_transfer
+max_columns_to_read
+max_compress_block_size
+max_concurrent_queries_for_all_users
+max_concurrent_queries_for_user
+max_consume_snapshots
+max_distributed_connections
+max_distributed_depth
+max_download_buffer_size
+max_download_threads
+max_dynamic_subcolumns_in_json_type_parsing
+max_estimated_execution_time
+max_execution_speed
+max_execution_speed_bytes
+max_execution_time
+max_execution_time_leaf
+max_expanded_ast_elements
+max_fetch_partition_retries_count
+max_final_threads
+max_http_get_redirects
+max_hyperscan_regexp_length
+max_hyperscan_regexp_total_length
+max_insert_block_size
+max_insert_block_size_bytes
+max_insert_block_size_rows
+max_insert_delayed_streams_for_parallel_write
+max_insert_threads
+max_insert_threads_min_free_memory_per_thread
+max_joined_block_size_bytes
+max_joined_block_size_rows
+max_limit_for_vector_search_queries
+max_local_read_bandwidth
+max_local_write_bandwidth
+max_memory_usage
+max_memory_usage_for_user
+max_network_bandwidth
+max_network_bandwidth_for_all_users
+max_network_bandwidth_for_user
+max_network_bytes
+max_number_of_partitions_for_independent_aggregation
+max_number_of_partitions_for_independent_distinct
+max_number_of_partitions_for_independent_window
+max_os_cpu_wait_time_ratio_to_throw
+max_parallel_replicas
+max_parser_backtracks
+max_parser_depth
+max_parsing_threads
+max_partition_size_to_drop
+max_partitions_per_insert_block
+max_partitions_to_read
+max_parts_to_move
+max_projection_rows_to_use_projection_index
+max_query_size
+max_rand_distribution_parameter
+max_rand_distribution_trials
+max_read_buffer_size
+max_read_buffer_size_local_fs
+max_read_buffer_size_remote_fs
+max_recursive_cte_evaluation_depth
+max_remote_read_network_bandwidth
+max_remote_write_network_bandwidth
+max_replica_delay_for_distributed_queries
+max_result_bytes
+max_result_rows
+max_reverse_dictionary_lookup_cache_size_bytes
+max_rows_for_lazy_final
+max_rows_in_distinct
+max_rows_in_join
+max_rows_in_set
+max_rows_in_set_to_optimize_join
+max_rows_to_group_by
+max_rows_to_read
+max_rows_to_read_leaf
+max_rows_to_sort
+max_rows_to_transfer
+max_sessions_for_user
+max_size_to_preallocate_for_aggregation
+max_size_to_preallocate_for_joins
+max_skip_unavailable_shards_num
+max_skip_unavailable_shards_ratio
+max_streams_for_files_processing_in_cluster_functions
+max_streams_for_merge_tree_reading
+max_streams_for_union_step
+max_streams_for_union_step_to_max_threads_ratio
+max_streams_multiplier_for_merge_tables
+max_streams_to_max_threads_ratio
+max_subquery_depth
+max_table_size_to_drop
+max_temporary_columns
+max_temporary_data_on_disk_size_for_query
+max_temporary_data_on_disk_size_for_user
+max_temporary_non_const_columns
+max_temporary_table_memory_usage
+max_temporary_table_size_bytes_compressed
+max_temporary_table_size_bytes_uncompressed
+max_temporary_tables
+max_threads
+max_threads_for_indexes
+max_threads_min_free_memory_per_thread
+max_untracked_memory
+max_wkb_geometry_elements
+memory_overcommit_ratio_denominator
+memory_overcommit_ratio_denominator_for_user
+memory_profiler_sample_max_allocation_size
+memory_profiler_sample_min_allocation_size
+memory_profiler_sample_probability
+memory_profiler_step
+memory_tracker_fault_probability
+memory_usage_overcommit_max_wait_microseconds
+merge_table_max_tables_to_look_for_schema_inference
+merge_tree_coarse_index_granularity
+merge_tree_compact_parts_min_granules_to_multibuffer_read
+merge_tree_determine_task_size_by_prewhere_columns
+merge_tree_generic_exclusion_search_max_steps
+merge_tree_max_bytes_to_use_cache
+merge_tree_max_rows_to_use_cache
+merge_tree_min_bytes_for_concurrent_read
+merge_tree_min_bytes_for_concurrent_read_for_remote_filesystem
+merge_tree_min_bytes_for_seek
+merge_tree_min_bytes_per_read_stream
+merge_tree_min_bytes_per_task_for_remote_reading
+merge_tree_min_read_task_size
+merge_tree_min_rows_for_concurrent_read
+merge_tree_min_rows_for_concurrent_read_for_remote_filesystem
+merge_tree_min_rows_for_seek
+merge_tree_prefetch_json_shared_data_substreams
+merge_tree_read_end_tasks_per_stream
+merge_tree_read_split_ranges_into_intersecting_and_non_intersecting_injection_probability
+merge_tree_storage_snapshot_sleep_ms
+merge_tree_use_const_size_tasks_for_remote_reading
+merge_tree_use_deserialization_prefixes_cache
+merge_tree_use_prefixes_deserialization_thread_pool
+merge_tree_use_v1_object_and_dynamic_serialization
+metrics_perf_events_enabled
+metrics_perf_events_list
+min_bytes_before_external_group_by
+min_bytes_to_spill
+min_bytes_to_use_direct_io
+min_bytes_to_use_mmap_io
+min_chunk_bytes_for_parallel_parsing
+min_compress_block_size
+min_count_to_compile_aggregate_expression
+min_count_to_compile_expression
+min_count_to_compile_regular_expression
+min_count_to_compile_sort_description
+min_execution_speed
+min_execution_speed_bytes
+min_external_table_block_size_bytes
+min_external_table_block_size_rows
+min_filtered_ratio_for_lazy_final
+min_free_disk_bytes_to_perform_insert
+min_free_disk_ratio_to_perform_insert
+min_free_disk_space_for_temporary_data
+min_hit_rate_to_use_consecutive_keys_optimization
+min_insert_block_size_bytes
+min_insert_block_size_bytes_for_materialized_views
+min_insert_block_size_rows
+min_insert_block_size_rows_for_materialized_views
+min_joined_block_size_bytes
+min_joined_block_size_rows
+min_marks_per_part_to_load_statistics
+min_os_cpu_wait_time_ratio_to_throw
+min_outstreams_per_resize_after_split
+min_rows_for_packed_string_keys_in_hash_join
+min_rows_ratio_for_hash_join_row_store
+min_string_column_bytes_for_hash_join_row_store
+min_table_rows_to_use_projection_index
+mongodb_throw_on_unsupported_query
+move_all_conditions_to_prewhere
+move_primary_key_columns_to_end_of_prewhere
+multiple_joins_try_to_keep_original_names
+mutations_execute_nondeterministic_on_initiator
+mutations_execute_subqueries_on_initiator
+mutations_max_literal_size_to_replace
+mutations_sync
+mysql_datatypes_support_level
+mysql_map_fixed_string_to_text_in_show_columns
+mysql_map_string_to_text_in_show_columns
+mysql_max_rows_to_insert
+network_compression_method
+network_zstd_compression_level
+normalize_function_names
+number_of_mutations_to_delay
+number_of_mutations_to_throw
+obfuscate_markov_determinator_sliding_window_size
+obfuscate_markov_frequency_add
+obfuscate_markov_frequency_cutoff
+obfuscate_markov_frequency_desaturate
+obfuscate_markov_num_buckets_cutoff
+obfuscate_markov_order
+obfuscate_seed
+odbc_bridge_connection_pool_size
+odbc_bridge_use_connection_pooling
+offset
+opentelemetry_start_keeper_trace_probability
+opentelemetry_start_trace_probability
+opentelemetry_trace_cpu_scheduling
+opentelemetry_trace_processors
+opentelemetry_trace_stateless_worker_discovery
+optimize_aggregation_in_order
+optimize_aggregation_in_order_limit
+optimize_aggregators_of_group_by_keys
+optimize_and_compare_chain
+optimize_and_compare_chain_max_hash_work
+optimize_append_index
+optimize_arithmetic_operations_in_aggregate_functions
+optimize_const_name_size
+optimize_constant_columns_after_filter
+optimize_count_from_files
+optimize_dictget_tuple_element
+optimize_distinct_in_order
+optimize_distributed_group_by_sharding_key
+optimize_dry_run_check_part
+optimize_empty_string_comparisons
+optimize_extract_common_expressions
+optimize_functions_to_subcolumns
+optimize_group_by_constant_keys
+optimize_group_by_function_keys
+optimize_if_chain_to_multiif
+optimize_if_transform_const_strings_to_lowcardinality
+optimize_if_transform_strings_to_enum
+optimize_injective_functions_in_group_by
+optimize_injective_functions_in_limit_by
+optimize_injective_functions_inside_uniq
+optimize_inverse_dictionary_lookup
+optimize_limit_by_function_keys
+optimize_limit_by_in_order
+optimize_min_equality_disjunction_chain_length
+optimize_min_inequality_conjunction_chain_length
+optimize_min_max_from_files
+optimize_move_to_prewhere
+optimize_move_to_prewhere_if_final
+optimize_multiif_to_if
+optimize_mutations_with_partition_pruning
+optimize_normalize_count_variants
+optimize_on_insert
+optimize_or_like_chain
+optimize_or_like_chain_min_patterns
+optimize_or_like_chain_min_substrings
+optimize_prewhere_after_pushdown
+optimize_projection_skip_index_ratio
+optimize_qbit_distance_function_reads
+optimize_read_in_order
+optimize_read_in_reverse_order_final
+optimize_read_in_window_order
+optimize_redundant_comparisons
+optimize_redundant_functions_in_order_by
+optimize_respect_aliases
+optimize_rewrite_aggregate_function_with_if
+optimize_rewrite_array_exists_to_has
+optimize_rewrite_array_filter_length_to_array_count
+optimize_rewrite_has_to_in
+optimize_rewrite_like_perfect_affix
+optimize_rewrite_regexp_functions
+optimize_rewrite_sum_if_to_count_if
+optimize_skip_merged_partitions
+optimize_skip_unused_shards
+optimize_skip_unused_shards_limit
+optimize_skip_unused_shards_nesting
+optimize_skip_unused_shards_rewrite_in
+optimize_sorting_by_input_stream_properties
+optimize_substitute_columns
+optimize_syntax_fuse_functions
+optimize_throw_if_noop
+optimize_time_filter_with_preimage
+optimize_trivial_approximate_count_query
+optimize_trivial_count_query
+optimize_trivial_count_with_sparsity_filter
+optimize_trivial_group_by_limit_query
+optimize_trivial_insert_select
+optimize_trivial_view_pushdown_to_distributed
+optimize_truncate_order_by_after_group_by_keys
+optimize_uniq_exact_radix_partitioning
+optimize_uniq_to_count
+optimize_use_implicit_projections
+optimize_use_projection_filtering
+optimize_use_projections
+optimize_using_constraints
+order
+os_thread_priority
+os_threads_nice_value_materialized_view
+os_threads_nice_value_query
+output_format
+output_format_always_write_decimal_point_in_float_and_decimal
+output_format_arrow_compression_method
+output_format_arrow_date_as_uint16
+output_format_arrow_fixed_string_as_fixed_byte_array
+output_format_arrow_low_cardinality_as_dictionary
+output_format_arrow_max_record_batch_size_bytes
+output_format_arrow_record_batch_size
+output_format_arrow_record_batch_size_bytes
+output_format_arrow_string_as_string
+output_format_arrow_unsupported_types
+output_format_arrow_unsupported_types_as_binary
+output_format_arrow_use_64_bit_indexes_for_dictionary
+output_format_arrow_use_signed_indexes_for_dictionary
+output_format_arrow_uuid_as_fixed_byte_array
+output_format_arrow_variant_as_json_string
+output_format_avro_codec
+output_format_avro_confluent_subject
+output_format_avro_rows_in_file
+output_format_avro_string_column_pattern
+output_format_avro_sync_interval
+output_format_binary_encode_types_in_binary_format
+output_format_binary_write_json_as_string
+output_format_bson_string_as_string
+output_format_compression_level
+output_format_compression_zstd_window_log
+output_format_csv_crlf_end_of_line
+output_format_csv_header_serialize_tuple_into_separate_columns
+output_format_csv_serialize_tuple_into_separate_columns
+output_format_decimal_trailing_zeros
+output_format_float_precision
+output_format_image_height
+output_format_image_streaming_animation
+output_format_image_terminal_mode
+output_format_image_time_divisor_seconds
+output_format_image_time_multiplier_seconds
+output_format_image_width
+output_format_json_array_of_rows
+output_format_json_escape_forward_slashes
+output_format_json_map_as_array_of_tuples
+output_format_json_named_tuples_as_objects
+output_format_json_pretty_print
+output_format_json_quote_64bit_floats
+output_format_json_quote_64bit_integers
+output_format_json_quote_decimals
+output_format_json_quote_denormals
+output_format_json_skip_null_value_in_named_tuples
+output_format_json_validate_utf8
+output_format_markdown_escape_special_characters
+output_format_msgpack_uuid_representation
+output_format_native_encode_types_in_binary_format
+output_format_native_use_flattened_dynamic_and_json_serialization
+output_format_native_write_json_as_string
+output_format_orc_compression_block_size
+output_format_orc_compression_method
+output_format_orc_dictionary_key_size_threshold
+output_format_orc_row_index_stride
+output_format_orc_string_as_string
+output_format_orc_writer_time_zone_name
+output_format_parallel_formatting
+output_format_parquet_batch_size
+output_format_parquet_bloom_filter_bits_per_value
+output_format_parquet_bloom_filter_flush_threshold_bytes
+output_format_parquet_compression_method
+output_format_parquet_data_page_row_limit
+output_format_parquet_data_page_size
+output_format_parquet_date_as_uint16
+output_format_parquet_datetime_as_uint32
+output_format_parquet_enum_as_byte_array
+output_format_parquet_fixed_string_as_fixed_byte_array
+output_format_parquet_geometadata
+output_format_parquet_geometry_logical_type
+output_format_parquet_max_dictionary_size
+output_format_parquet_parallel_encoding
+output_format_parquet_row_group_size
+output_format_parquet_row_group_size_bytes
+output_format_parquet_string_as_string
+output_format_parquet_use_alp_encoding
+output_format_parquet_wide_integer_as_decimal
+output_format_parquet_write_bloom_filter
+output_format_parquet_write_checksums
+output_format_parquet_write_file_logical_type
+output_format_parquet_write_page_index
+output_format_pretty_color
+output_format_pretty_display_control_characters
+output_format_pretty_display_footer_column_names
+output_format_pretty_display_footer_column_names_min_rows
+output_format_pretty_fallback_to_vertical
+output_format_pretty_fallback_to_vertical_max_rows_per_chunk
+output_format_pretty_fallback_to_vertical_min_columns
+output_format_pretty_fallback_to_vertical_min_table_width
+output_format_pretty_glue_chunks
+output_format_pretty_grid_charset
+output_format_pretty_highlight_digit_groups
+output_format_pretty_highlight_trailing_spaces
+output_format_pretty_max_column_name_width_cut_to
+output_format_pretty_max_column_name_width_min_chars_to_cut
+output_format_pretty_max_column_pad_width
+output_format_pretty_max_rows
+output_format_pretty_max_value_width
+output_format_pretty_max_value_width_apply_for_single_value
+output_format_pretty_multiline_fields
+output_format_pretty_named_tuples_as_json
+output_format_pretty_named_tuples_as_subcolumns
+output_format_pretty_row_numbers
+output_format_pretty_single_large_number_tip_threshold
+output_format_pretty_squash_consecutive_ms
+output_format_pretty_squash_max_wait_ms
+output_format_pretty_use_nbsp_for_padding
+output_format_protobuf_nullables_with_google_wrappers
+output_format_puffin_blob_type
+output_format_puffin_field_ids
+output_format_puffin_sequence_number
+output_format_puffin_snapshot_id
+output_format_schema
+output_format_sql_insert_include_column_names
+output_format_sql_insert_max_batch_size
+output_format_sql_insert_quote_names
+output_format_sql_insert_table_name
+output_format_sql_insert_use_replace
+output_format_sqlite_table_name
+output_format_trim_fixed_string
+output_format_tsv_crlf_end_of_line
+output_format_values_escape_quote_with_quote
+output_format_vortex_string_as_string
+output_format_write_statistics
+page
+page_cache_block_size
+page_cache_inject_eviction
+page_cache_lookahead_blocks
+page_cache_max_coalesced_bytes
+paimon_target_snapshot_id
+parallel_distributed_insert_select
+parallel_hash_join_threshold
+parallel_non_joined_rows_processing
+parallel_replica_offset
+parallel_replicas_allow_in_with_subquery
+parallel_replicas_allow_materialized_views
+parallel_replicas_allow_merge_tables
+parallel_replicas_allow_view_over_mergetree
+parallel_replicas_connect_timeout_ms
+parallel_replicas_count
+parallel_replicas_custom_key
+parallel_replicas_custom_key_range_lower
+parallel_replicas_custom_key_range_upper
+parallel_replicas_filter_pushdown
+parallel_replicas_for_cluster_engines
+parallel_replicas_for_non_replicated_merge_tree
+parallel_replicas_for_object_storage_tables
+parallel_replicas_for_queries_with_multiple_tables
+parallel_replicas_index_analysis_only_on_coordinator
+parallel_replicas_local_plan
+parallel_replicas_mark_segment_size
+parallel_replicas_min_number_of_rows_per_replica
+parallel_replicas_mode
+parallel_replicas_plan_based
+parallel_replicas_prefer_local_join
+parallel_replicas_prefer_local_replica
+parallel_replicas_support_projection
+parallel_view_processing
+parallelize_output_from_storages
+parsedatetime_e_requires_space_padding
+parsedatetime_parse_without_leading_zeros
+partial_merge_join_left_table_buffer_bytes
+partial_merge_join_rows_in_right_blocks
+partial_result_on_first_cancel
+parts_to_delay_insert
+parts_to_throw_insert
+per_part_index_stats
+poll_interval
+polyglot_dialect
+postgresql_connection_attempt_timeout
+postgresql_connection_pool_auto_close_connection
+postgresql_connection_pool_retries
+postgresql_connection_pool_size
+postgresql_connection_pool_wait_timeout
+postgresql_fault_injection_probability
+precise_float_parsing
+predicate_statistics_sample_rate
+prefer_column_name_to_alias
+prefer_external_sort_block_bytes
+prefer_global_in_and_join
+prefer_localhost_replica
+prefer_optimize_projection
+prefer_warmed_unmerged_parts_seconds
+preferred_block_size_bytes
+preferred_max_column_in_block_size_bytes
+preferred_optimize_projection_name
+prefetch_buffer_size
+print_pretty_type_names
+priority
+promql_database
+promql_evaluation_time
+promql_max_points_per_series
+promql_push_down_label_matchers
+promql_table
+push_external_roles_in_interserver_queries
+qbit_one_bit_symmetric_distance
+query_cache_compress_entries
+query_cache_for_subqueries
+query_cache_max_entries
+query_cache_max_size_in_bytes
+query_cache_min_query_duration
+query_cache_min_query_runs
+query_cache_nondeterministic_function_handling
+query_cache_on_disk_cache_name
+query_cache_on_disk_codec
+query_cache_share_between_users
+query_cache_squash_partial_results
+query_cache_system_table_handling
+query_cache_tag
+query_cache_ttl
+query_condition_cache_time_condition_grid_factor
+query_metric_log_interval
+query_plan_aggregation_bucket_top_k
+query_plan_aggregation_having_prefilter
+query_plan_convert_any_join_to_semi_or_anti_join
+query_plan_convert_join_to_in
+query_plan_convert_outer_join_to_inner_join
+query_plan_convert_outer_join_to_inner_join_transitively
+query_plan_direct_read_from_text_index
+query_plan_display_internal_aliases
+query_plan_enable_multithreading_after_window_functions
+query_plan_enable_optimizations
+query_plan_execute_functions_after_sorting
+query_plan_filter_push_down
+query_plan_filter_push_down_below_limit_by
+query_plan_fuse_filter_into_array_join
+query_plan_join_order_use_interesting_orders
+query_plan_join_shard_by_pk_ranges
+query_plan_join_swap_table
+query_plan_lazy_materialization_for_join
+query_plan_lift_up_array_join
+query_plan_lift_up_union
+query_plan_lower_array_join_function
+query_plan_max_limit_for_join_lazy_indexing
+query_plan_max_limit_for_lazy_materialization
+query_plan_max_limit_for_top_k_optimization
+query_plan_max_optimizations_to_apply
+query_plan_max_set_size_for_projection_match
+query_plan_max_step_description_length
+query_plan_merge_expression_into_join
+query_plan_merge_expressions
+query_plan_merge_filter_into_join_condition
+query_plan_merge_filters
+query_plan_min_columns_for_join_lazy_indexing
+query_plan_optimize_count_from_text_index
+query_plan_optimize_join_order_algorithm
+query_plan_optimize_join_order_conflict_detector
+query_plan_optimize_join_order_limit
+query_plan_optimize_join_order_max_searched_plans
+query_plan_optimize_join_order_randomize
+query_plan_optimize_lazy_final
+query_plan_optimize_lazy_materialization
+query_plan_optimize_lazy_materialization_for_file
+query_plan_optimize_lazy_materialization_for_object_storage
+query_plan_propagate_predicate_across_join
+query_plan_push_down_limit
+query_plan_push_down_volume_reducing_functions
+query_plan_push_limit_by_into_sort
+query_plan_read_in_order_through_join
+query_plan_remove_redundant_distinct
+query_plan_remove_redundant_sorting
+query_plan_remove_unused_columns
+query_plan_replace_always_true_filter
+query_plan_reuse_storage_ordering_for_window_functions
+query_plan_short_circuit_constant_false_join
+query_plan_split_filter
+query_plan_text_index_add_hint
+query_plan_top_k_through_array_join
+query_plan_top_k_through_join
+query_plan_try_use_vector_search
+query_plan_use_shuffle_for_order_by_rand
+query_profiler_cpu_time_period_ns
+query_profiler_real_time_period_ns
+queue_max_wait_ms
+rabbitmq_max_wait_ms
+read_backoff_max_throughput
+read_backoff_min_concurrency
+read_backoff_min_events
+read_backoff_min_interval_between_events_ms
+read_backoff_min_latency_ms
+read_from_distributed_cache_if_exists_otherwise_bypass_cache
+read_from_filesystem_cache_if_exists_otherwise_bypass_cache
+read_from_filesystem_cache_if_exists_otherwise_cache_temporarily
+read_from_page_cache_if_exists_otherwise_bypass_cache
+read_in_order_two_level_merge_threshold
+read_in_order_use_buffering
+read_in_order_use_virtual_row
+read_in_order_use_virtual_row_per_block
+read_overflow_mode
+read_overflow_mode_leaf
+read_priority
+reader_executor_block_size
+reader_executor_max_tail_for_drain
+reader_executor_min_bytes_for_seek
+reader_executor_plan_look_ahead
+reader_executor_use_long_connections
+reader_executor_window_size
+readonly
+receive_data_timeout_ms
+receive_timeout
+recursive_cte_max_steps_in_type_inference
+regexp_dict_allow_hyperscan
+regexp_dict_flag_case_insensitive
+regexp_dict_flag_dotall
+regexp_max_matches_per_row
+reject_expensive_hyperscan_regexps
+remerge_sort_lowered_memory_bytes_ratio
+remote_filesystem_read_method
+remote_filesystem_read_prefetch
+remote_fs_read_backoff_max_tries
+remote_fs_read_max_backoff_ms
+remote_read_min_bytes_for_seek
+rename_files_after_processing
+replace_running_query
+replace_running_query_max_wait_ms
+replication_alter_partitions_sync
+replication_wait_for_inactive_replica_timeout
+reserve_memory
+restore_replace_external_dictionary_source_to_null
+restore_replace_external_engines_to_null
+restore_replace_external_table_functions_to_null
+restore_replicated_merge_tree_to_shared_merge_tree
+result_overflow_mode
+resumable_backup_from_snapshot
+rewrite_count_distinct_if_with_count_distinct_implementation
+rewrite_in_to_join
+rows_before_aggregation
+run_query_in_background
+s3_allow_multipart_copy
+s3_allow_parallel_part_upload
+s3_allow_server_credentials_in_user_queries
+s3_base
+s3_check_objects_after_upload
+s3_connect_timeout_ms
+s3_create_new_file_on_insert
+s3_ignore_file_doesnt_exist
+s3_list_object_keys_size
+s3_max_get_burst
+s3_max_get_rps
+s3_max_inflight_parts_for_one_file
+s3_max_part_number
+s3_max_put_burst
+s3_max_put_rps
+s3_max_single_operation_copy_size
+s3_max_single_part_upload_size
+s3_max_single_read_retries
+s3_max_unexpected_write_error_retries
+s3_max_upload_part_size
+s3_min_upload_part_size
+s3_path_filter_limit
+s3_request_timeout_ms
+s3_skip_empty_files
+s3_skip_hidden_files
+s3_slow_all_threads_after_network_error
+s3_strict_upload_part_size
+s3_throw_on_zero_files_match
+s3_truncate_on_insert
+s3_upload_checksum_algorithm
+s3_upload_part_size_multiply_factor
+s3_upload_part_size_multiply_parts_count_threshold
+s3_uri_style
+s3_use_adaptive_timeouts
+s3_use_idempotency_id
+s3_validate_etag_on_read
+s3_validate_request_settings
+s3queue_default_zookeeper_path
+s3queue_enable_logging_to_s3queue_log
+s3queue_keeper_fault_injection_probability
+s3queue_migrate_old_metadata_to_buckets
+schema_inference_cache_require_modification_time_for_url
+schema_inference_hints
+schema_inference_make_columns_nullable
+schema_inference_make_json_columns_nullable
+schema_inference_mode
+schema_inference_use_cache_for_azure
+schema_inference_use_cache_for_file
+schema_inference_use_cache_for_hdfs
+schema_inference_use_cache_for_s3
+schema_inference_use_cache_for_url
+secondary_indexes_enable_bulk_filtering
+secondary_indices_enable_bulk_filtering
+select
+select_sequential_consistency
+semi_join_include_columns_from_both_sides
+send_logs_level
+send_logs_source_regexp
+send_profile_events
+send_progress_in_http_headers
+send_table_structure_on_insert_with_inline_data
+send_timeout
+serialize_query_plan
+serialize_string_in_memory_with_zero_byte
+session_query_ids_history_size
+session_timezone
+set_overflow_mode
+shared_merge_tree_sequential_consistency_initial_parts_update_backoff_ms
+shared_merge_tree_sequential_consistency_max_parts_update_backoff_ms
+shared_merge_tree_sequential_consistency_parts_update_max_retries
+shared_merge_tree_sync_parts_on_partition_operations
+short_circuit_function_evaluation
+short_circuit_function_evaluation_for_nulls
+short_circuit_function_evaluation_for_nulls_threshold
+short_circuit_function_evaluation_reorder_arguments
+show_create_query_identifier_quoting_rule
+show_create_query_identifier_quoting_style
+show_data_lake_catalogs_in_system_tables
+show_processlist_include_internal
+show_remote_databases_in_system_tables
+show_table_uuid_in_table_create_query_if_not_nil
+shrink_over_allocated_columns_min_waste_bytes
+shrink_over_allocated_columns_min_waste_ratio
+single_join_prefer_left_table
+skip_redundant_aliases_in_udf
+skip_unavailable_shards
+skip_unavailable_shards_mode
+sleep_after_receiving_query_ms
+sleep_in_send_data_ms
+sleep_in_send_tables_status_ms
+snappy_mode
+sort
+sort_overflow_mode
+split_intersecting_parts_ranges_into_layers_final
+split_parts_ranges_into_intersecting_and_non_intersecting_final
+splitby_max_substrings_includes_remaining_string
+sql_compatible_division_for_integers
+statistics_max_set_size_for_exact_selectivity_estimation
+stop_refreshable_materialized_views_on_startup
+storage_file_read_method
+storage_system_stack_trace_pipe_read_timeout_ms
+stream_flush_interval_ms
+stream_like_engine_allow_direct_select
+stream_like_engine_insert_queue
+stream_poll_timeout_ms
+system_events_show_zero_values
+system_metric_log_show_zero_values_in_histograms
+table_engine_read_through_distributed_cache
+table_function_remote_max_addresses
+tcp_keep_alive_timeout
+temporary_data_in_cache_reserve_space_wait_lock_timeout_milliseconds
+temporary_files_buffer_size
+temporary_files_codec
+text_index_hint_max_selectivity
+text_index_like_max_postings_to_read
+text_index_like_min_pattern_length
+text_index_posting_list_apply_mode
+text_index_postings_intersection_algorithm
+throw_if_no_data_to_insert
+throw_on_error_from_cache_on_write_operations
+throw_on_hive_partitioning_resolution_failure
+throw_on_max_partitions_per_insert_block
+throw_on_unsupported_query_inside_transaction
+time_series_prefer_recent_samples_table
+timeout_before_checking_execution_speed
+timeout_overflow_mode
+timeout_overflow_mode_leaf
+to_start_of_interval_preserves_argument_type
+totals_auto_threshold
+totals_mode
+trace_profile_events
+trace_profile_events_list
+transfer_overflow_mode
+transform_null_in
+traverse_shadow_remote_data_paths
+type_json_allow_duplicated_key_with_literal_and_nested_object
+type_json_skip_duplicate_key_detection
+type_json_skip_duplicated_paths
+type_json_skip_invalid_typed_paths
+type_json_skip_null_typed_paths
+type_json_use_partial_match_to_skip_paths_by_regexp
+union_default_mode
+unique_key_max_encoded_size
+unique_key_probe_implementation
+unknown_packet_in_send_data
+update_parallel_mode
+update_sequential_consistency
+url_base
+url_wildcard_max_directories_to_read
+use_aggregation_memory_tracker
+use_async_executor_for_materialized_views
+use_cache_for_count_from_files
+use_client_time_zone
+use_columns_cache
+use_concurrency_control
+use_concurrency_control_for_max_threads
+use_constant_folding_in_index_analysis
+use_datalake_metadata_statistics
+use_hash_table_stats_for_join_reordering
+use_hedged_requests
+use_hive_partitioning
+use_iceberg_manifest_list_partition_pruning
+use_iceberg_metadata_files_cache
+use_iceberg_partition_pruning
+use_iceberg_table_statistics_ndv
+use_index_for_in_with_subqueries
+use_index_for_in_with_subqueries_max_values
+use_indexes_refiner_in_read_pools
+use_join_disjunctions_push_down
+use_join_runtime_filters_for_iceberg_pruning
+use_legacy_to_time
+use_lightweight_primary_key_index_analysis
+use_lz4_library_decompression
+use_page_cache_for_disks_without_file_cache
+use_page_cache_for_local_disks
+use_page_cache_for_object_storage
+use_page_cache_lookahead_for_text_index
+use_page_cache_with_distributed_cache
+use_paimon_metadata_files_cache
+use_paimon_partition_pruning
+use_parquet_metadata_cache
+use_partition_key
+use_partition_minmax_for_primary_key_pruning
+use_partition_pruning
+use_primary_key
+use_query_cache
+use_query_condition_cache
+use_query_condition_cache_for_time_conditions
+use_query_condition_cache_for_top_k
+use_reader_executor
+use_roaring_bitmap_iceberg_positional_deletes
+use_skip_indexes
+use_skip_indexes_for_disjunctions
+use_skip_indexes_for_disjunctions_max_rpn_elements
+use_skip_indexes_for_top_k
+use_skip_indexes_if_final
+use_skip_indexes_if_final_exact_mode
+use_skip_indexes_on_data_read
+use_statistics
+use_statistics_for_min_max_aggregation
+use_statistics_for_part_pruning
+use_statistics_for_sum_avg_aggregation
+use_streaming_marks_compression
+use_strict_insert_block_limits
+use_structure_from_insertion_table_in_table_functions
+use_text_index_header_cache
+use_text_index_like_evaluation_by_dictionary_scan
+use_text_index_negative_tokens_cache
+use_text_index_pattern_bypass_cache
+use_text_index_postings_cache
+use_text_index_tokens_cache
+use_top_k_dynamic_filtering
+use_top_k_dynamic_filtering_for_single_string_sort_column
+use_top_k_dynamic_filtering_for_variable_length_types
+use_uncompressed_cache
+use_variant_as_common_type
+use_variant_default_implementation_for_comparisons
+use_with_fill_by_sorting_prefix
+validate_enum_literals_in_operators
+validate_experimental_and_suspicious_types_inside_nested_types
+validate_group_by_all_key_types
+validate_polygons
+variant_throw_on_type_mismatch
+vector_search_filter_strategy
+vector_search_index_fetch_multiplier
+vector_search_postfilter_multiplier
+vector_search_use_quantized_codes
+vector_search_with_rescoring
+wait_changes_become_visible_after_commit_mode
+wait_changes_become_visible_timeout_ms
+wait_for_async_insert
+wait_for_async_insert_timeout
+wait_for_part_commit_in_dependent_materialized_views
+webassembly_udf_input_split_memory_ratio
+webassembly_udf_max_fuel
+webassembly_udf_max_input_block_size
+webassembly_udf_max_instances
+webassembly_udf_max_memory
+weight
+weight_lowering_age_seconds
+weight_lowering_cpu_seconds
+weight_lowering_factor
+weight_lowering_io_bytes
+workload
+workload_admission_timeout_ms
+workload_priority
+write_full_path_in_iceberg_metadata
+write_through_distributed_cache_buffer_size
+zstd_window_log_max

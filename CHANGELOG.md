@@ -6,6 +6,16 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- ClickHouse connections, over its HTTP interface (8123, or 8443 with TLS for ClickHouse Cloud): rows stream into the grid, Cancel and the row limit stop the query on the server, `SET` and `USE` last for the query console's session, and the explorer shows databases, tables, views, sort keys and skip indexes. ClickHouse appears under Analytical with its logo
+- ClickHouse: edit and delete rows in a result grid (`ALTER TABLE … UPDATE` and `DELETE FROM`, matching each row on its key and its other plain values; sort-key cells stay read-only)
+- ClickHouse: completion from the server's own keywords, functions (with their syntax), aggregate combinators, table functions, types, table and database engines, formats and settings, offered where each one fits, and highlighting of ClickHouse syntax (`?:`, `::`, `{name:Type}` parameters, `#` and `//` comments, heredocs)
+
+### Fixed
+
+- Clicking a completion suggestion inserts it; it used to close the list without inserting (Enter and Tab worked)
+
 ## [0.26.0] - 2026-12-03
 
 ### Added

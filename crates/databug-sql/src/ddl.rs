@@ -62,6 +62,17 @@ fn idents(d: Dialect, cols: &[String]) -> String {
 }
 
 fn column_def(d: Dialect, c: &ColumnInfo, inline_pk: bool) -> String {
+    if d == Dialect::ClickHouse {
+        // nullability is part of a ClickHouse type: Nullable(String)
+        let ty = if c.data_type.trim().is_empty() { "String" } else { c.data_type.trim() };
+        let ty = if c.nullable && !ty.starts_with("Nullable(") && !ty.starts_with("LowCardinality(Nullable(") { format!("Nullable({ty})") } else { ty.to_string() };
+        let mut s = format!("{} {ty}", d.quote_ident(&c.name));
+        if let Some(def) = c.default.as_deref().filter(|v| !v.trim().is_empty()) {
+            s.push_str(" DEFAULT ");
+            s.push_str(def.trim());
+        }
+        return s;
+    }
     let ty = if c.data_type.trim().is_empty() { "TEXT" } else { c.data_type.trim() };
     let mut s = format!("{} {}", d.quote_ident(&c.name), ty);
     if inline_pk {
@@ -89,6 +100,12 @@ fn fk_clause(d: Dialect, fk: &ForeignKey, table_schema: &str) -> String {
 /// CREATE TABLE with primary key, foreign keys and secondary indexes.
 pub fn create_table(d: Dialect, schema: &str, t: &TableInfo) -> Vec<Stmt> {
     let pk: Vec<String> = t.columns.iter().filter(|c| c.primary_key).map(|c| c.name.clone()).collect();
+    if d == Dialect::ClickHouse {
+        // a MergeTree sorted by the primary key; ClickHouse has no foreign keys
+        let lines: Vec<String> = t.columns.iter().map(|c| format!("    {}", column_def(d, c, false))).collect();
+        let order = if pk.is_empty() { "tuple()".to_string() } else { format!("({})", idents(d, &pk)) };
+        return vec![Stmt::new(format!("CREATE TABLE {} (\n{}\n)\nENGINE = MergeTree\nORDER BY {order}", qualified(d, schema, &t.name), lines.join(",\n")))];
+    }
     // SQLite's rowid alias needs `INTEGER PRIMARY KEY` inline to autoincrement
     let inline = d == Dialect::Sqlite && pk.len() == 1 && t.column(&pk[0]).map(|c| c.data_type.eq_ignore_ascii_case("integer")).unwrap_or(false);
     let mut lines: Vec<String> = t.columns.iter().map(|c| format!("    {}", column_def(d, c, inline && c.primary_key))).collect();
@@ -160,7 +177,7 @@ pub fn drop_foreign_key(d: Dialect, schema: &str, table: &str, fk: &ForeignKey) 
 pub fn rename_table(d: Dialect, schema: &str, from: &str, to: &str) -> Stmt {
     match d {
         Dialect::MsSql => Stmt::new(format!("EXEC sp_rename {}, {}", d.quote_literal(&format!("{schema}.{from}")), d.quote_literal(to))),
-        Dialect::MySql => Stmt::new(format!("RENAME TABLE {} TO {}", qualified(d, schema, from), qualified(d, schema, to))),
+        Dialect::MySql | Dialect::ClickHouse => Stmt::new(format!("RENAME TABLE {} TO {}", qualified(d, schema, from), qualified(d, schema, to))),
         _ => Stmt::new(format!("ALTER TABLE {} RENAME TO {}", qualified(d, schema, from), d.quote_ident(to))),
     }
 }

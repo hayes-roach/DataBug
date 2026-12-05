@@ -351,7 +351,7 @@ impl DbConnection for MongoConn {
             }
             tables.push(t);
         }
-        Ok(Catalog { default_schema: self.db_name.clone(), introspected_at: now_secs(), schemas: vec![SchemaInfo { name: self.db_name.clone(), tables, objects: vec![] }] })
+        Ok(Catalog { vocabulary: None, default_schema: self.db_name.clone(), introspected_at: now_secs(), schemas: vec![SchemaInfo { name: self.db_name.clone(), tables, objects: vec![] }] })
     }
 
     async fn object_source(&mut self, _schema: &str, obj: &SourceRef) -> anyhow::Result<String> {

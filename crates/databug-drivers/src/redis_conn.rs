@@ -356,7 +356,7 @@ impl DbConnection for RedisConn {
     async fn introspect(&mut self) -> anyhow::Result<Catalog> {
         let tables = self.keys().await?;
         let schema = format!("db{}", self.db);
-        Ok(Catalog { default_schema: schema.clone(), introspected_at: crate::now_secs(), schemas: vec![SchemaInfo { name: schema, tables, objects: vec![] }] })
+        Ok(Catalog { vocabulary: None, default_schema: schema.clone(), introspected_at: crate::now_secs(), schemas: vec![SchemaInfo { name: schema, tables, objects: vec![] }] })
     }
 
     async fn object_source(&mut self, _schema: &str, obj: &SourceRef) -> anyhow::Result<String> {

@@ -17,7 +17,8 @@ pub fn droppable(d: Dialect, kind: ObjectKind) -> bool {
     }
     match kind {
         Table | View | Procedure | Function | Trigger => true,
-        MaterializedView | Aggregate => d == Dialect::Postgres,
+        MaterializedView => matches!(d, Dialect::Postgres | Dialect::ClickHouse),
+        Aggregate => d == Dialect::Postgres,
         TableFunction | Sequence => matches!(d, Dialect::Postgres | Dialect::MsSql),
         Synonym | Assembly | ClrProcedure | ClrFunction | ClrTableFunction | ClrAggregate | ClrTrigger => d == Dialect::MsSql,
         Event => d == Dialect::MySql,
@@ -32,7 +33,7 @@ pub fn has_cascade(d: Dialect) -> bool {
 
 /// What dropping a schema is called: MySQL's schemas are databases.
 pub fn schema_word(d: Dialect) -> &'static str {
-    if d == Dialect::MySql {
+    if matches!(d, Dialect::MySql | Dialect::ClickHouse) {
         "database"
     } else {
         "schema"
@@ -45,7 +46,7 @@ pub fn drop_schema(d: Dialect, schema: &str, cascade: bool) -> Option<Stmt> {
     match d {
         Dialect::Postgres => Some(Stmt::new(format!("DROP SCHEMA {q}{}", if cascade { " CASCADE" } else { "" }))),
         Dialect::MsSql => Some(Stmt::new(format!("DROP SCHEMA {q}"))),
-        Dialect::MySql => Some(Stmt::new(format!("DROP DATABASE {q}"))),
+        Dialect::MySql | Dialect::ClickHouse => Some(Stmt::new(format!("DROP DATABASE {q}"))),
         _ => None,
     }
 }

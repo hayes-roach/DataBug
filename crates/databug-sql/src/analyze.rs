@@ -646,7 +646,7 @@ mod tests {
     fn routines_being_created_are_not_unknown() {
         use databug_core::{DbObject, SchemaInfo};
         let proc_ = DbObject { name: "existing".into(), kind: ObjectKind::Procedure, detail: String::new(), ident: String::new(), table: None };
-        let cat = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![], objects: vec![proc_] }] };
+        let cat = Catalog { vocabulary: None, default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![], objects: vec![proc_] }] };
         let errs = |sql: &str| inspect(sql, Some(&cat), Dialect::MsSql).into_iter().filter(|d| d.severity == Severity::Error).count();
         assert_eq!(errs("CREATE OR ALTER FUNCTION [dbo].[_fGetVariableIntervals](@x int) RETURNS int AS BEGIN RETURN dbo._fGetVariableIntervals(@x - 1) END"), 0);
         assert_eq!(errs("CREATE PROCEDURE dbo.load_all AS SELECT 1\nGO\nEXEC dbo.load_all"), 0);
@@ -657,7 +657,7 @@ mod tests {
     #[test]
     fn other_databases_are_not_checked_here() {
         use databug_core::{SchemaInfo, TableInfo};
-        let cat = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![
+        let cat = Catalog { vocabulary: None, default_schema: "dbo".into(), introspected_at: 1, schemas: vec![
             SchemaInfo { name: "dbo".into(), tables: vec![TableInfo::new("orders", ObjectKind::Table)], objects: vec![] },
             SchemaInfo { name: "sales".into(), tables: vec![TableInfo::new("monthly_revenue", ObjectKind::View)], objects: vec![] },
         ] };
@@ -685,7 +685,7 @@ mod tests {
         for c in ["id", "name"] {
             customers.columns.push(ColumnInfo { name: c.into(), data_type: "int".into(), nullable: true, primary_key: c == "id", default: None });
         }
-        let cat = Catalog { default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![orders, customers], objects: vec![] }] };
+        let cat = Catalog { vocabulary: None, default_schema: "dbo".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "dbo".into(), tables: vec![orders, customers], objects: vec![] }] };
         let errs = |sql: &str| inspect(sql, Some(&cat), Dialect::MsSql).into_iter().filter(|d| d.severity == Severity::Error).map(|d| (sql[d.range].to_string(), d.message)).collect::<Vec<_>>();
         assert_eq!(errs("SELECT x.name FROM customers c"), vec![("x".to_string(), "Unknown table or alias 'x'".to_string())]);
         assert_eq!(errs("SELECT o.total, z.id FROM orders o JOIN customers c ON c.id = o.customer_id"), vec![("z".to_string(), "Unknown table or alias 'z'".to_string())]);
@@ -711,7 +711,7 @@ mod tests {
     fn missing_tables_and_routines() {
         use databug_core::{DbObject, SchemaInfo, TableInfo};
         let obj = |name: &str, kind: ObjectKind| DbObject { name: name.into(), kind, detail: String::new(), ident: String::new(), table: None };
-        let cat = Catalog {
+        let cat = Catalog { vocabulary: None,
             default_schema: "dbo".into(),
             introspected_at: 1,
             schemas: vec![

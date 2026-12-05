@@ -9,7 +9,7 @@ rust-version.workspace = true
 # rustls with DataBug's crypto provider (aws-lc-rs, post-quantum key
 # exchange first), for every driver whose connections use rustls
 tls = ["dep:rustls"]
-default = ["postgres", "mysql", "mssql", "sqlite", "mongodb", "cockroachdb", "timescaledb", "questdb", "h2", "duckdb", "cassandra", "couchdb", "influxdb", "oracle", "db2", "spark", "redis", "ssh"]
+default = ["postgres", "mysql", "mssql", "sqlite", "mongodb", "cockroachdb", "timescaledb", "questdb", "h2", "duckdb", "clickhouse", "cassandra", "couchdb", "influxdb", "oracle", "db2", "spark", "redis", "ssh"]
 postgres = ["dep:tokio-postgres", "dep:tokio-postgres-rustls", "tls", "dep:webpki-roots"]
 mysql = ["dep:mysql_async", "tls"]
 mssql = ["dep:tiberius", "dep:tokio-util", "dep:chrono", "dep:tracing", "tls"]
@@ -35,6 +35,8 @@ cassandra = ["dep:scylla", "tls"]
 cassandra-tls = ["cassandra", "scylla/rustls-023"]
 couchdb = ["dep:reqwest", "dep:json5", "tls"]
 influxdb = ["dep:reqwest", "tls"]
+# ClickHouse over its HTTP interface
+clickhouse = ["dep:reqwest", "tls"]
 # Redis over its own protocol; TLS through tokio-rustls like the other drivers.
 redis = ["dep:redis", "dep:tokio-rustls", "tls"]
 # SSH tunnels to databases behind a bastion host (pure Rust, ring crypto)

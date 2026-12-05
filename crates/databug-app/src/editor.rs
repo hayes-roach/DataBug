@@ -13,6 +13,9 @@ struct Popup {
     replace: Range<usize>,
     selected: usize,
     scroll_to_selected: bool,
+    /// Where the list was drawn last frame: pressing on it takes the focus
+    /// from the text, and that mustn't close it before the click lands.
+    rect: Option<Rect>,
 }
 
 /// The find / replace bar (Ctrl/⌘ + F, Ctrl + H), modelled on VS Code:
@@ -550,7 +553,7 @@ impl Editor {
             self.popup = None;
             return;
         }
-        self.popup = Some(Popup { items: c.items, replace: c.replace, selected: 0, scroll_to_selected: true });
+        self.popup = Some(Popup { items: c.items, replace: c.replace, selected: 0, scroll_to_selected: true, rect: None });
     }
 
     fn accept(&mut self, idx: usize) {
@@ -1115,7 +1118,9 @@ impl Editor {
                 self.popup = None;
             }
         } else if let Some(pop) = &self.popup {
-            if self.cursor < pop.replace.start || self.cursor > pop.replace.end + 64 || !has_focus && !ui.ctx().memory(|m| m.has_focus(self.id)) {
+            let on_list = pop.rect.is_some_and(|r| ui.ctx().input(|i| i.pointer.interact_pos().or(i.pointer.hover_pos())).is_some_and(|p| r.contains(p)));
+            let lost_focus = !has_focus && !ui.ctx().memory(|m| m.has_focus(self.id)) && !on_list;
+            if self.cursor < pop.replace.start || self.cursor > pop.replace.end + 64 || lost_focus {
                 self.popup = None;
             }
         }
@@ -1131,7 +1136,7 @@ impl Editor {
         let anchor = egui::pos2(origin.x + r.min.x - 26.0, origin.y + r.max.y + 3.0);
         let mut clicked: Option<usize> = None;
         let row_h = 22.0;
-        egui::Area::new(self.id.with("completion"))
+        let shown = egui::Area::new(self.id.with("completion"))
             .order(egui::Order::Foreground)
             .fixed_pos(anchor)
             .constrain(true)
@@ -1174,6 +1179,7 @@ impl Editor {
                     ui.label(RichText::new("↑↓ to move · Enter or Tab to insert · Esc to close").size(10.5).color(p.faint));
                 });
             });
+        pop.rect = Some(shown.response.rect);
         if let Some(i) = clicked {
             self.accept(i);
             self.wants_focus = true;
@@ -1231,6 +1237,33 @@ mod tests {
     }
 
     #[test]
+    fn clicking_a_suggestion_inserts_it() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut ed = Editor::new(egui::Id::new("ed"), "SELECT * FROM t ORD".into(), Dialect::Postgres);
+        ed.focus();
+        for _ in 0..3 {
+            frame(&ctx, &mut ed, vec![]);
+        }
+        ed.cursor = ed.text.len();
+        ed.pending_cursor = Some((ed.text.len(), None));
+        frame(&ctx, &mut ed, vec![]);
+        ed.complete_now = true;
+        for _ in 0..2 {
+            frame(&ctx, &mut ed, vec![]);
+        }
+        let pop = ed.popup.as_ref().expect("the list didn't open");
+        let i = pop.items.iter().position(|it| it.label == "ORDER BY").expect("no ORDER BY");
+        let rect = pop.rect.expect("the list wasn't drawn");
+        // rows are 22 high, after the list's 4px margin
+        let pos = Pos2::new(rect.left() + 60.0, rect.top() + 4.0 + 22.0 * i as f32 + 11.0);
+        click(&ctx, &mut ed, pos);
+        frame(&ctx, &mut ed, vec![]);
+        assert_eq!(ed.text, "SELECT * FROM t ORDER BY");
+        assert!(ed.popup.is_none());
+    }
+
+    #[test]
     fn the_selection_survives_clicking_run() {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
@@ -1261,7 +1294,7 @@ mod tests {
     #[test]
     fn an_unknown_name_turns_red_only_once_the_word_is_done() {
         use databug_core::{SchemaInfo, TableInfo};
-        let cat = Catalog { default_schema: "public".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "public".into(), tables: vec![TableInfo::new("orders", databug_core::ObjectKind::Table)], objects: vec![] }] };
+        let cat = Catalog { vocabulary: None, default_schema: "public".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "public".into(), tables: vec![TableInfo::new("orders", databug_core::ObjectKind::Table)], objects: vec![] }] };
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut ed = Editor::new(egui::Id::new("ed2"), String::new(), Dialect::Postgres);

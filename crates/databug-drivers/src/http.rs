@@ -1,4 +1,4 @@
-//! Shared HTTP plumbing for engines with REST APIs (CouchDB, InfluxDB).
+//! Shared HTTP plumbing for engines with REST APIs (CouchDB, InfluxDB, ClickHouse).
 
 use databug_core::{ConnectionConfig, SslMode};
 use serde_json::Value;

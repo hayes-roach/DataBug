@@ -1439,7 +1439,7 @@ mod tests {
     #[test]
     fn clicking_a_suggestion_inserts_it() {
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
+        crate::theme::install_fonts(&ctx, "", "");
         let mut ed = Editor::new(egui::Id::new("ed"), "SELECT * FROM t ORD".into(), Dialect::Postgres);
         ed.focus();
         for _ in 0..3 {
@@ -1466,7 +1466,7 @@ mod tests {
     #[test]
     fn the_selection_survives_clicking_run() {
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
+        crate::theme::install_fonts(&ctx, "", "");
         let mut ed = Editor::new(egui::Id::new("ed"), "SELECT 1;\nSELECT 2;\n".into(), Dialect::Postgres);
         for _ in 0..3 {
             frame(&ctx, &mut ed, vec![]);
@@ -1496,7 +1496,7 @@ mod tests {
         use databug_core::{SchemaInfo, TableInfo};
         let cat = Catalog { vocabulary: None, default_schema: "public".into(), introspected_at: 1, schemas: vec![SchemaInfo { name: "public".into(), tables: vec![TableInfo::new("orders", databug_core::ObjectKind::Table)], objects: vec![] }] };
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
+        crate::theme::install_fonts(&ctx, "", "");
         let mut ed = Editor::new(egui::Id::new("ed2"), String::new(), Dialect::Postgres);
         for _ in 0..3 {
             frame_with(&ctx, &mut ed, vec![], Some(&cat));
@@ -1540,7 +1540,7 @@ mod tests {
 
     fn editor_with_focus(id: &str) -> (egui::Context, Editor) {
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
+        crate::theme::install_fonts(&ctx, "", "");
         let mut ed = Editor::new(egui::Id::new(id), String::new(), Dialect::Postgres);
         for _ in 0..3 {
             frame(&ctx, &mut ed, vec![]);

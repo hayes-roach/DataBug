@@ -247,6 +247,13 @@ pub struct DataBugApp {
     mem: (Instant, Option<u64>),
     applied_zoom: Option<f32>,
     applied_theme: Option<(u64, bool, f32)>,
+    /// The interface and editor fonts last installed.
+    applied_fonts: Option<(String, String)>,
+    /// Fonts installed on this computer, listed in the background the
+    /// first time the font settings show.
+    system_fonts: Option<std::sync::Arc<std::sync::OnceLock<Vec<theme::SystemFont>>>>,
+    /// The editor font list shows every font, not just monospaced ones.
+    all_code_fonts: bool,
     ctx: egui::Context,
     /// Configs for the extra databases picked on a connection (`id@db`).
     virtuals: Vec<ConnectionConfig>,
@@ -648,7 +655,7 @@ const DEMO_SQL: &str = "-- Top customers by lifetime value\nSELECT c.name, c.cit
 
 impl DataBugApp {
     pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<std::path::PathBuf>) -> Self {
-        theme::install_fonts(&cc.egui_ctx);
+        theme::install_fonts(&cc.egui_ctx, "", "");
         #[cfg(windows)]
         round_window_corners(cc);
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().thread_name("databug-io").build().expect("tokio runtime");
@@ -691,6 +698,9 @@ impl DataBugApp {
             screenshot: screenshot.filter(|_| std::env::var("DATABUG_SHOT_SCENE").as_deref() != Ok("demo")).map(|path| ScreenshotPlan { path, step: 0, wait_frames: 0, scene: std::env::var("DATABUG_SHOT_SCENE").unwrap_or_else(|_| "main".into()) }),
             mem: (Instant::now() - Duration::from_secs(10), None),
             applied_theme: None,
+            applied_fonts: None,
+            system_fonts: None,
+            all_code_fonts: false,
             applied_zoom: None,
             ctx: cc.egui_ctx.clone(),
             virtuals: Vec::new(),
@@ -2747,7 +2757,7 @@ impl DataBugApp {
         }
         let mut open = true;
         let key = self.settings.theme_key();
-        egui::Window::new(RichText::new("Theme and colors").font(bold(14.0)))
+        egui::Window::new(RichText::new("Theme, fonts and colors").font(bold(14.0)))
             .id(egui::Id::new("theme-editor"))
             .open(&mut open)
             .collapsible(false)
@@ -2760,8 +2770,14 @@ impl DataBugApp {
                         let pal = theme::palette(k, self.settings.custom_colors.get(&format!("{k:?}")).unwrap_or(&Default::default()));
                         let selected = self.settings.theme == k;
                         let (rect, resp) = ui.allocate_exact_size(egui::vec2(118.0, 54.0), Sense::click());
-                        ui.painter().rect_filled(rect, CornerRadius::same(7), pal.canvas);
-                        ui.painter().rect_filled(rect.shrink2(egui::vec2(8.0, 8.0)).translate(egui::vec2(0.0, 6.0)), CornerRadius::same(4), pal.island);
+                        ui.painter().rect_filled(rect, CornerRadius::same(7), pal.canvas.to_opaque());
+                        ui.painter().rect_filled(rect.shrink2(egui::vec2(8.0, 8.0)).translate(egui::vec2(0.0, 6.0)), CornerRadius::same(4), pal.island.to_opaque());
+                        if k.animated() {
+                            // a glowing dot marks the themes that move
+                            let c = rect.right_top() + egui::vec2(-12.0, 10.0);
+                            ui.painter().circle_filled(c, 5.0, pal.accent.gamma_multiply(0.3));
+                            ui.painter().circle_filled(c, 2.5, pal.accent);
+                        }
                         ui.painter().text(rect.left_top() + egui::vec2(10.0, 9.0), egui::Align2::LEFT_CENTER, k.label(), bold(11.5), pal.text);
                         for (i, c) in [pal.syn_keyword, pal.syn_string, pal.syn_function, pal.accent].iter().enumerate() {
                             ui.painter().rect_filled(egui::Rect::from_min_size(rect.left_top() + egui::vec2(14.0 + i as f32 * 22.0, 28.0), egui::vec2(16.0, 6.0)), CornerRadius::same(2), *c);
@@ -2774,6 +2790,8 @@ impl DataBugApp {
                         }
                     }
                 });
+                ui.add_space(6.0);
+                self.font_settings(ui, p);
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("Customize “{}”", self.settings.theme.label())).font(bold(12.5)));
@@ -2802,7 +2820,9 @@ impl DataBugApp {
                             }
                             let mut cur = *p;
                             let c = *get(&mut cur);
-                            let mut rgb = [c.r(), c.g(), c.b()];
+                            // see-through panel colors show as their solid color
+                            let [r, g, b, _] = c.to_srgba_unmultiplied();
+                            let mut rgb = [r, g, b];
                             ui.label(*label);
                             if ui.color_edit_button_srgb(&mut rgb).changed() {
                                 self.settings.custom_colors.entry(key.clone()).or_default().insert(k.to_string(), rgb);
@@ -2824,6 +2844,60 @@ impl DataBugApp {
             });
         if !open {
             self.theme_editor = false;
+        }
+    }
+
+    /// The font pickers: one for the interface, one for the editor and grid.
+    fn font_settings(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        let list = self
+            .system_fonts
+            .get_or_insert_with(|| {
+                let cell = std::sync::Arc::new(std::sync::OnceLock::new());
+                let (c, ctx) = (cell.clone(), ui.ctx().clone());
+                std::thread::spawn(move || {
+                    let _ = c.set(theme::system_fonts());
+                    ctx.request_repaint();
+                });
+                cell
+            })
+            .clone();
+        let installed = list.get();
+        let mut changed = false;
+        egui::Grid::new("fonts").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+            for code in [false, true] {
+                ui.label(if code { "Editor font" } else { "Interface font" });
+                let (setting, default) = if code { (&mut self.settings.code_font, "JetBrains Mono") } else { (&mut self.settings.ui_font, "Inter") };
+                let all = !code || self.all_code_fonts;
+                egui::ComboBox::from_id_salt(("font", code)).width(220.0).height(360.0).selected_text(theme::font_label(setting, default)).show_ui(ui, |ui| {
+                    changed |= ui.selectable_value(setting, String::new(), format!("{default} (default)")).changed();
+                    for (value, label, mono) in theme::BUILT_IN_FONTS {
+                        if (all || *mono) && value.trim_start_matches("builtin:") != default {
+                            changed |= ui.selectable_value(setting, value.to_string(), *label).changed();
+                        }
+                    }
+                    ui.separator();
+                    match installed {
+                        None => {
+                            ui.label(RichText::new("Finding installed fonts…").color(p.faint));
+                        }
+                        Some(fonts) => {
+                            for f in fonts.iter().filter(|f| all || f.mono) {
+                                changed |= ui.selectable_value(setting, f.path.clone(), &f.name).changed();
+                            }
+                        }
+                    }
+                });
+                ui.end_row();
+            }
+            ui.label("");
+            theme::checkbox(ui, p, &mut self.all_code_fonts, "List every font for the editor, not just monospaced ones");
+            ui.end_row();
+            ui.label("Editor size");
+            changed |= ui.add(egui::Slider::new(&mut self.settings.code_font_size, 10.0..=22.0).step_by(0.5).suffix(" pt")).changed();
+            ui.end_row();
+        });
+        if changed {
+            self.theme_dirty = true;
         }
     }
 
@@ -3357,7 +3431,7 @@ impl DataBugApp {
                     ui.add_space(6.0);
                     ui.spacing_mut().item_spacing.x = 4.0;
                 }
-                let theme_btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Palette), "", false, true).on_hover_text("Theme and colors");
+                let theme_btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Palette), "", false, true).on_hover_text("Theme, fonts and colors");
                 if self.shot_menu == Some("theme") {
                     ui.memory_mut(|m| m.open_popup(theme_btn.id.with("menu")));
                 }
@@ -3374,6 +3448,10 @@ impl DataBugApp {
                     // the color editor lists the editor's colors first (text,
                     // keywords, strings, …), then the interface's; a color picker
                     // can't open inside this menu, which closes when another opens
+                    if ui.add(egui::Button::new("Fonts…").min_size(egui::vec2(ui.available_width(), 24.0))).on_hover_text("The interface's and the editor's fonts").clicked() {
+                        self.theme_editor = true;
+                        tb::close(ui);
+                    }
                     if ui.add(egui::Button::new("Customize colors…").min_size(egui::vec2(ui.available_width(), 24.0))).on_hover_text("Editor text, keywords, strings, comments and the interface's colors").clicked() {
                         self.theme_editor = true;
                         tb::close(ui);
@@ -4977,6 +5055,13 @@ impl DataBugApp {
             theme::apply(ctx, &p, key.1, key.2);
             self.applied_theme = Some(key);
         }
+        let fonts = (self.settings.ui_font.clone(), self.settings.code_font.clone());
+        if self.applied_fonts.as_ref() != Some(&fonts) {
+            for e in theme::install_fonts(ctx, &fonts.0, &fonts.1) {
+                self.toast(e);
+            }
+            self.applied_fonts = Some(fonts);
+        }
         if self.theme_dirty && !ctx.input(|i| i.pointer.any_down()) {
             self.store.save_settings(&self.settings);
             self.theme_dirty = false;
@@ -5008,6 +5093,8 @@ impl DataBugApp {
         // rounded outer corners on the title and status bars, the only panels
         // that reach the window's corners (square when maximized)
         let r = if painted_corners() && !ctx.input(|i| i.viewport().maximized.unwrap_or(false) || i.viewport().fullscreen.unwrap_or(false)) { WINDOW_RADIUS } else { 0 };
+        // the animated themes' moving background, under the see-through panels
+        crate::backdrop::paint(ctx, self.settings.theme, r);
         egui::TopBottomPanel::top("toolbar")
             .exact_height(top_bar_height())
             .frame(egui::Frame::new().fill(p.canvas).inner_margin(Margin::symmetric(10, 2)).corner_radius(CornerRadius { nw: r, ne: r, sw: 0, se: 0 }))

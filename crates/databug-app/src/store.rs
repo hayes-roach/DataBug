@@ -28,6 +28,11 @@ pub struct SavedEditor {
 pub struct Settings {
     pub theme: ThemeKind,
     pub code_font_size: f32,
+    /// The interface's font: a built-in font (`builtin:…`) or a font file's
+    /// path. Empty = Inter.
+    pub ui_font: String,
+    /// The editor's and grid's font, as `ui_font`. Empty = JetBrains Mono.
+    pub code_font: String,
     /// Interface zoom: 1.0 = 100%. Scales all text and controls.
     #[serde(default = "one")]
     pub ui_scale: f32,
@@ -85,6 +90,8 @@ impl Default for Settings {
         Settings {
             theme: ThemeKind::Dark,
             code_font_size: 13.5,
+            ui_font: String::new(),
+            code_font: String::new(),
             ui_scale: 1.0,
             row_limit: 10_000,
             explorer_width: 270.0,

@@ -5,6 +5,7 @@
 
 mod app;
 mod assembly_dialog;
+mod backdrop;
 mod compare;
 mod csv_import;
 mod er;

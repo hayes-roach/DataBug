@@ -16,10 +16,31 @@ pub enum ThemeKind {
     HighContrast,
     Pink,
     Purple,
+    /// Green phosphor on black, like an old terminal.
+    Terminal,
+    /// Animated: twinkling stars, drifting clouds and shooting stars.
+    NightSky,
+    /// Animated: columns of green code falling down the window.
+    Hacker,
+    /// Animated: a striped sunset over a scrolling neon grid.
+    Synthwave,
 }
 
 impl ThemeKind {
-    pub const ALL: [ThemeKind; 8] = [ThemeKind::Dark, ThemeKind::Light, ThemeKind::Midnight, ThemeKind::Forest, ThemeKind::Pink, ThemeKind::Purple, ThemeKind::Paper, ThemeKind::HighContrast];
+    pub const ALL: [ThemeKind; 12] = [
+        ThemeKind::Dark,
+        ThemeKind::Light,
+        ThemeKind::Midnight,
+        ThemeKind::Forest,
+        ThemeKind::Pink,
+        ThemeKind::Purple,
+        ThemeKind::Paper,
+        ThemeKind::HighContrast,
+        ThemeKind::Terminal,
+        ThemeKind::NightSky,
+        ThemeKind::Hacker,
+        ThemeKind::Synthwave,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -31,7 +52,16 @@ impl ThemeKind {
             ThemeKind::HighContrast => "High contrast",
             ThemeKind::Pink => "Pink",
             ThemeKind::Purple => "Purple",
+            ThemeKind::Terminal => "Terminal",
+            ThemeKind::NightSky => "Night sky",
+            ThemeKind::Hacker => "Hacker",
+            ThemeKind::Synthwave => "Synthwave",
         }
+    }
+
+    /// Themes with a moving background behind see-through panels.
+    pub fn animated(self) -> bool {
+        matches!(self, ThemeKind::NightSky | ThemeKind::Hacker | ThemeKind::Synthwave)
     }
 
     pub fn is_dark(self) -> bool {
@@ -127,6 +157,15 @@ pub const LIGHT: Palette = Palette {
 
 const fn rgb(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
+}
+
+/// A see-through color for the animated themes' panels: `a` is the opacity
+/// (0–255), stored premultiplied as egui expects.
+const fn glass(v: u32, a: u8) -> Color32 {
+    const fn m(c: u32, a: u8) -> u8 {
+        ((c & 0xFF) * a as u32 / 255) as u8
+    }
+    Color32::from_rgba_premultiplied(m(v >> 16, a), m(v >> 8, a), m(v, a), a)
 }
 
 /// Deep navy with cool blues and teal accents.
@@ -303,6 +342,122 @@ pub const PURPLE: Palette = Palette {
     syn_operator: rgb(0xC4B5FD),
 };
 
+/// Green phosphor on black, like an old terminal.
+pub const TERMINAL: Palette = Palette {
+    canvas: rgb(0x030603),
+    island: rgb(0x070D08),
+    raised: rgb(0x0F1D11),
+    hover: rgb(0x142A17),
+    selection: rgb(0x1C4A22),
+    border: rgb(0x173A1C),
+    text: rgb(0x41F36B),
+    muted: rgb(0x2AAA4C),
+    faint: rgb(0x1C6B33),
+    accent: rgb(0x39FF14),
+    success: rgb(0x7CFF7C),
+    danger: rgb(0xFF5F56),
+    warning: rgb(0xE8D36A),
+    grid_alt: rgb(0x0B140C),
+    edited: rgb(0x2B2A0B),
+    tree_selected: rgb(0x020402),
+    syn_keyword: rgb(0x9CFFB1),
+    syn_string: rgb(0xC6FF6B),
+    syn_number: rgb(0x5CFFD6),
+    syn_comment: rgb(0x2C7A3E),
+    syn_ident: rgb(0x41F36B),
+    syn_quoted: rgb(0xA8FFCF),
+    syn_function: rgb(0x00FFA8),
+    syn_param: rgb(0xE1FF5C),
+    syn_operator: rgb(0x6EDB86),
+};
+
+/// Deep blue night behind see-through panels; stars move behind them.
+pub const NIGHT_SKY: Palette = Palette {
+    canvas: glass(0x060A18, 70),
+    island: glass(0x0C1226, 150),
+    raised: rgb(0x1A2242),
+    hover: glass(0x26305A, 200),
+    selection: rgb(0x2E3F7E),
+    border: rgb(0x29335A),
+    text: rgb(0xE6EAF7),
+    muted: rgb(0x96A0C4),
+    faint: rgb(0x5D6790),
+    accent: rgb(0x8FB4FF),
+    success: rgb(0x6FD6A8),
+    danger: rgb(0xFF7A8C),
+    warning: rgb(0xF5CF7A),
+    grid_alt: glass(0x141B36, 70),
+    edited: rgb(0x3B3720),
+    tree_selected: glass(0x05081A, 220),
+    syn_keyword: rgb(0x9DB8FF),
+    syn_string: rgb(0xF2D388),
+    syn_number: rgb(0xFFB38A),
+    syn_comment: rgb(0x66739C),
+    syn_ident: rgb(0xD6DCF0),
+    syn_quoted: rgb(0xC9A6FF),
+    syn_function: rgb(0x7FE0F0),
+    syn_param: rgb(0xFFD27F),
+    syn_operator: rgb(0xA8C4FF),
+};
+
+/// Green on black with code raining behind see-through panels.
+pub const HACKER: Palette = Palette {
+    canvas: glass(0x000000, 110),
+    island: glass(0x020703, 205),
+    raised: rgb(0x0E1D10),
+    hover: glass(0x143018, 210),
+    selection: rgb(0x1C4A22),
+    border: rgb(0x16401D),
+    text: rgb(0x52FF7D),
+    muted: rgb(0x2EB356),
+    faint: rgb(0x1D7036),
+    accent: rgb(0x39FF14),
+    success: rgb(0x7CFF7C),
+    danger: rgb(0xFF5F56),
+    warning: rgb(0xE8D36A),
+    grid_alt: glass(0x0A180C, 110),
+    edited: rgb(0x2B2A0B),
+    tree_selected: glass(0x000000, 230),
+    syn_keyword: rgb(0xA6FFBA),
+    syn_string: rgb(0xC6FF6B),
+    syn_number: rgb(0x5CFFD6),
+    syn_comment: rgb(0x2E8044),
+    syn_ident: rgb(0x52FF7D),
+    syn_quoted: rgb(0xA8FFCF),
+    syn_function: rgb(0x00FFA8),
+    syn_param: rgb(0xE1FF5C),
+    syn_operator: rgb(0x6EDB86),
+};
+
+/// Neon pink and cyan over a purple sunset with a moving grid.
+pub const SYNTHWAVE: Palette = Palette {
+    canvas: glass(0x12061F, 70),
+    island: glass(0x190A2C, 150),
+    raised: rgb(0x2C1548),
+    hover: glass(0x3A1C5E, 210),
+    selection: rgb(0x5E2283),
+    border: rgb(0x46256B),
+    text: rgb(0xF6E8FF),
+    muted: rgb(0xB794D6),
+    faint: rgb(0x735896),
+    accent: rgb(0xFF3FA4),
+    success: rgb(0x72F1B8),
+    danger: rgb(0xFE4450),
+    warning: rgb(0xFEDE5D),
+    grid_alt: glass(0x24103C, 70),
+    edited: rgb(0x40301E),
+    tree_selected: glass(0x0A0314, 220),
+    syn_keyword: rgb(0xFF5FD2),
+    syn_string: rgb(0xFFD166),
+    syn_number: rgb(0xFF9E5E),
+    syn_comment: rgb(0x8466A6),
+    syn_ident: rgb(0xEADBFF),
+    syn_quoted: rgb(0x72F1FF),
+    syn_function: rgb(0x36F9F6),
+    syn_param: rgb(0xFEDE5D),
+    syn_operator: rgb(0xFF8BDA),
+};
+
 pub fn preset(kind: ThemeKind) -> &'static Palette {
     match kind {
         ThemeKind::Dark => &DARK,
@@ -313,6 +468,10 @@ pub fn preset(kind: ThemeKind) -> &'static Palette {
         ThemeKind::HighContrast => &HIGH_CONTRAST,
         ThemeKind::Pink => &PINK,
         ThemeKind::Purple => &PURPLE,
+        ThemeKind::Terminal => &TERMINAL,
+        ThemeKind::NightSky => &NIGHT_SKY,
+        ThemeKind::Hacker => &HACKER,
+        ThemeKind::Synthwave => &SYNTHWAVE,
     }
 }
 
@@ -354,7 +513,9 @@ pub fn palette(kind: ThemeKind, overrides: &std::collections::BTreeMap<String, [
     let mut p = *preset(kind);
     for (key, _, get) in SLOTS {
         if let Some(c) = overrides.get(*key) {
-            *get(&mut p) = Color32::from_rgb(c[0], c[1], c[2]);
+            // keep the theme's see-through panels see-through
+            let slot = get(&mut p);
+            *slot = Color32::from_rgba_unmultiplied(c[0], c[1], c[2], slot.a());
         }
     }
     p
@@ -374,18 +535,193 @@ pub fn fingerprint(p: &Palette) -> u64 {
 
 pub const BOLD: &str = "bold";
 
-pub fn install_fonts(ctx: &egui::Context) {
+/// Fonts that ship inside DataBug: (setting value, label, monospaced).
+/// An empty setting means the default for that place.
+pub const BUILT_IN_FONTS: &[(&str, &str, bool)] = &[
+    ("builtin:Inter", "Inter", false),
+    ("builtin:Ubuntu", "Ubuntu Light", false),
+    ("builtin:JetBrains Mono", "JetBrains Mono", true),
+    ("builtin:Hack", "Hack", true),
+];
+
+/// The name to show for a font setting: a built-in font's label, or a font
+/// file's name.
+pub fn font_label(setting: &str, default: &str) -> String {
+    if setting.is_empty() {
+        return format!("{default} (default)");
+    }
+    if let Some((_, label, _)) = BUILT_IN_FONTS.iter().find(|(v, _, _)| *v == setting) {
+        return label.to_string();
+    }
+    std::path::Path::new(setting).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| setting.to_string())
+}
+
+/// A font installed on this computer.
+#[derive(Clone, Debug)]
+pub struct SystemFont {
+    pub name: String,
+    pub path: String,
+    /// Every letter is the same width: suits the editor and grid.
+    pub mono: bool,
+}
+
+/// Folders where this computer keeps fonts.
+fn font_dirs() -> Vec<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let mut v = Vec::new();
+    if cfg!(target_os = "macos") {
+        v.extend(["/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts"].map(Into::into));
+        v.extend(home.map(|h| h.join("Library/Fonts")));
+    } else if cfg!(windows) {
+        v.extend(std::env::var_os("WINDIR").map(|w| std::path::PathBuf::from(w).join("Fonts")));
+        v.extend(std::env::var_os("LOCALAPPDATA").map(|l| std::path::PathBuf::from(l).join("Microsoft/Windows/Fonts")));
+    } else {
+        v.extend(["/usr/share/fonts", "/usr/local/share/fonts"].map(Into::into));
+        if let Some(h) = home {
+            v.push(h.join(".local/share/fonts"));
+            v.push(h.join(".fonts"));
+        }
+    }
+    v
+}
+
+/// The fonts installed on this computer that DataBug can use, one entry
+/// per family (bold and italic files are left out), sorted by name. Reads
+/// every font file, so call it off the UI thread.
+pub fn system_fonts() -> Vec<SystemFont> {
+    fn walk(dir: &std::path::Path, depth: u32, out: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            let path = e.path();
+            if path.is_dir() {
+                if depth < 4 {
+                    walk(&path, depth + 1, out);
+                }
+            } else if path.extension().and_then(|e| e.to_str()).is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "ttf" | "otf" | "ttc")) {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    for d in font_dirs() {
+        walk(&d, 0, &mut files);
+    }
+    let mut fonts: Vec<SystemFont> = Vec::new();
+    for path in files {
+        let Some(name) = path.file_stem().map(|s| s.to_string_lossy().into_owned()) else { continue };
+        let lower = name.to_ascii_lowercase();
+        if ["bold", "italic", "oblique", "black", "heavy", "thin", "light", "medium", "semibold", "condensed", "narrow"].iter().any(|w| lower.contains(w)) && !lower.ends_with("regular") {
+            continue;
+        }
+        if fonts.iter().any(|f| f.name.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let Some(mono) = font_is_mono(&bytes) else { continue };
+        fonts.push(SystemFont { name, path: path.to_string_lossy().into_owned(), mono });
+    }
+    fonts.sort_by_key(|f| f.name.to_lowercase());
+    fonts
+}
+
+/// Whether the font's letters are all one width, or `None` when DataBug
+/// can't read it (or it has no Latin letters).
+fn font_is_mono(bytes: &[u8]) -> Option<bool> {
+    use ab_glyph::{Font, FontRef};
+    let f = FontRef::try_from_slice_and_index(bytes, 0).ok()?;
+    let width = |c: char| {
+        let id = f.glyph_id(c);
+        (id.0 != 0).then(|| f.h_advance_unscaled(id))
+    };
+    let (i, w, a) = (width('i')?, width('W')?, width('a')?);
+    Some((i - w).abs() < 0.5 && (a - w).abs() < 0.5)
+}
+
+/// Read a font setting into font data: a built-in font's name in egui's
+/// font list, or a font file loaded from disk. `Err` says why a file
+/// can't be used.
+fn load_font(setting: &str) -> Result<Option<(String, Option<FontData>)>, String> {
+    let builtin = match setting {
+        "" => return Ok(None),
+        "builtin:Inter" => Some("inter"),
+        "builtin:Ubuntu" => Some("Ubuntu-Light"),
+        "builtin:JetBrains Mono" => Some("jbmono"),
+        "builtin:Hack" => Some("Hack"),
+        _ => None,
+    };
+    if let Some(name) = builtin {
+        return Ok(Some((name.to_string(), None)));
+    }
+    let bytes = std::fs::read(setting).map_err(|e| format!("Can't read the font {}: {e}", font_label(setting, "")))?;
+    if ab_glyph::FontRef::try_from_slice_and_index(&bytes, 0).is_err() {
+        return Err(format!("{} isn't a font DataBug can read", font_label(setting, "")));
+    }
+    Ok(Some((format!("file:{setting}"), Some(FontData::from_owned(bytes)))))
+}
+
+/// The bold file next to a font file, if there is one (`Menlo Bold.ttf`,
+/// `Foo-Bold.otf`).
+fn bold_sibling(path: &str) -> Option<FontData> {
+    let p = std::path::Path::new(path);
+    let (dir, stem, ext) = (p.parent()?, p.file_stem()?.to_str()?, p.extension()?.to_str()?);
+    let base = stem.trim_end_matches("-Regular").trim_end_matches(" Regular");
+    for cand in [format!("{base} Bold.{ext}"), format!("{base}-Bold.{ext}"), format!("{base}Bold.{ext}"), format!("{base}-SemiBold.{ext}")] {
+        let Ok(bytes) = std::fs::read(dir.join(cand)) else { continue };
+        if ab_glyph::FontRef::try_from_slice_and_index(&bytes, 0).is_ok() {
+            return Some(FontData::from_owned(bytes));
+        }
+    }
+    None
+}
+
+/// Install DataBug's fonts: `ui_font` for the interface and `code_font` for
+/// the editor and grid (empty = Inter and JetBrains Mono). A font that
+/// can't be loaded falls back to the default; the returned messages say
+/// which and why.
+pub fn install_fonts(ctx: &egui::Context, ui_font: &str, code_font: &str) -> Vec<String> {
+    let mut errors = Vec::new();
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert("inter".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/Inter-Regular.otf"))));
     fonts.font_data.insert("inter-semibold".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/Inter-SemiBold.otf"))));
     fonts.font_data.insert("jbmono".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"))));
-    // Keep egui's bundled fonts as fallbacks for symbols and emoji.
-    fonts.families.get_mut(&FontFamily::Proportional).unwrap().insert(0, "inter".into());
-    fonts.families.get_mut(&FontFamily::Monospace).unwrap().insert(0, "jbmono".into());
-    let mut bold = vec!["inter-semibold".to_string()];
-    bold.extend(fonts.families[&FontFamily::Proportional].iter().skip(1).cloned());
+    let mut load = |setting: &str| match load_font(setting) {
+        Ok(Some((name, data))) => {
+            if let Some(d) = data {
+                fonts.font_data.insert(name.clone(), Arc::new(d));
+            }
+            Some(name)
+        }
+        Ok(None) => None,
+        Err(e) => {
+            errors.push(e);
+            None
+        }
+    };
+    let ui = load(ui_font).unwrap_or_else(|| "inter".into());
+    let code = load(code_font).unwrap_or_else(|| "jbmono".into());
+    // the chosen font first; the rest stay as fallbacks for symbols and emoji
+    let front = |list: &mut Vec<String>, name: &str| {
+        list.retain(|n| n != name);
+        list.insert(0, name.to_string());
+    };
+    front(fonts.families.get_mut(&FontFamily::Proportional).unwrap(), "inter");
+    front(fonts.families.get_mut(&FontFamily::Proportional).unwrap(), &ui);
+    front(fonts.families.get_mut(&FontFamily::Monospace).unwrap(), &code);
+    // bold: Inter SemiBold for Inter, else the font's own bold file if it
+    // has one, else the font itself
+    let bold_face = if ui == "inter" {
+        "inter-semibold".to_string()
+    } else if let Some(d) = ui.strip_prefix("file:").and_then(bold_sibling) {
+        fonts.font_data.insert("ui-bold".into(), Arc::new(d));
+        "ui-bold".into()
+    } else {
+        ui.clone()
+    };
+    let mut bold = vec![bold_face];
+    bold.extend(fonts.families[&FontFamily::Proportional].iter().filter(|n| **n != ui).cloned());
     fonts.families.insert(FontFamily::Name(BOLD.into()), bold);
     ctx.set_fonts(fonts);
+    errors
 }
 
 pub fn bold(size: f32) -> FontId {
@@ -395,7 +731,8 @@ pub fn bold(size: f32) -> FontId {
 pub fn apply(ctx: &egui::Context, p: &Palette, dark: bool, code_size: f32) {
     let mut v = if dark { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = p.island;
-    v.window_fill = p.island;
+    // dialogs and menus stay solid when an animated theme's panels are see-through
+    v.window_fill = p.island.to_opaque();
     // text fields sit slightly inset from panels and dialogs
     v.extreme_bg_color = if dark { p.canvas } else { p.raised };
     v.faint_bg_color = p.grid_alt;

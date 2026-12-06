@@ -6,6 +6,12 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- Terminal theme: phosphor-green text on near-black
+- Animated themes, with see-through panels over a moving backdrop: Night sky (drifting, twinkling stars, nebulae and shooting stars), Hacker (falling green code) and Synthwave (a striped sun setting over a scrolling neon grid). They redraw at about 30 frames a second, less often while DataBug is in the background
+- Fonts: pick the interface font and the editor font (Inter, Ubuntu Light, JetBrains Mono, Hack, or any font installed on the computer; the editor lists monospaced fonts unless asked for all) and the editor size, under *Theme → Fonts…*
+
 ## [0.27.1] - 2026-12-05
 
 ### Fixed

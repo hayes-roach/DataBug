@@ -1686,7 +1686,7 @@ mod tests {
     impl Harness {
         fn new(cat: Catalog) -> Self {
             let ctx = egui::Context::default();
-            crate::theme::install_fonts(&ctx);
+            crate::theme::install_fonts(&ctx, "", "");
             let mut cfg = ConnectionConfig::new(DbKind::Postgres);
             cfg.id = "c1".into();
             let mut st = ExplorerState::default();

@@ -47,6 +47,8 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 png = "0.17"
 regex = "1"
+# reads font files the user picks, to check them before egui loads them
+ab_glyph = "0.2"
 sha2 = "0.10"
 
 # Rendering: Metal (macOS) and DirectX 12 (Windows) through wgpu, which keeps

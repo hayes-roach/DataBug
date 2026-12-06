@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-06
+
 ### Added
 
 - Terminal theme: phosphor-green text on near-black

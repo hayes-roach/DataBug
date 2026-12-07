@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-07
+
 ### Security
 
 - serde_json 1.0.157, which fixes RUSTSEC-2026-0649 (a `RawValue` read from a map skipped JSON validation) and RUSTSEC-2026-0650 (deeply nested JSON could overflow the stack)

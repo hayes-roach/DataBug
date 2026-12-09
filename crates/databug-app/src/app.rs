@@ -250,6 +250,8 @@ pub struct DataBugApp {
     dialog: Option<ConnDialog>,
     editing_conn: Option<String>,
     confirm: Option<Confirm>,
+    /// The connection whose query consoles Delete all… is asking about.
+    console_delete: Option<String>,
     toasts: Vec<Toast>,
     screenshot: Option<ScreenshotPlan>,
     mem: (Instant, Option<u64>),
@@ -583,6 +585,24 @@ fn consoles_panel(ui: &mut egui::Ui, p: &Palette, logos: &crate::icons::Logos, g
             if resp.clicked() {
                 pick = Some(ConsolePick::Toggle(g.id.clone()));
             }
+            // right-click a connection: close every tab open on it
+            let open: Vec<usize> = g.rows.iter().filter_map(|r| if let ConsoleRow::Open { tab, .. } = r { Some(*tab) } else { None }).collect();
+            resp.context_menu(|ui| {
+                ui.set_min_width(200.0);
+                let label = match open.len() {
+                    0 => "Close all".to_string(),
+                    1 => "Close 1 open tab".to_string(),
+                    n => format!("Close all {n} open tabs"),
+                };
+                if ui.add_enabled(!open.is_empty(), egui::Button::new(label)).on_disabled_hover_text("Nothing is open on this connection").clicked() {
+                    pick = Some(ConsolePick::Close(open.clone()));
+                    ui.close_menu();
+                }
+                if ui.button(RichText::new("Delete all query consoles…").color(p.danger)).on_hover_text("Close this connection's tabs and delete its query consoles, open and closed").clicked() {
+                    pick = Some(ConsolePick::DeleteAll(g.id.clone()));
+                    ui.close_menu();
+                }
+            });
             if folded {
                 continue;
             }
@@ -613,6 +633,16 @@ fn consoles_panel(ui: &mut egui::Ui, p: &Palette, logos: &crate::icons::Logos, g
                         if resp.clicked() {
                             pick = Some(ConsolePick::Activate(*tab));
                         }
+                        resp.context_menu(|ui| {
+                            if ui.button("Close").clicked() {
+                                pick = Some(ConsolePick::Close(vec![*tab]));
+                                ui.close_menu();
+                            }
+                            if !*tool && ui.button(RichText::new("Delete").color(p.danger)).on_hover_text("Close it and remove it from the list").clicked() {
+                                pick = Some(ConsolePick::DeleteOpen(*tab));
+                                ui.close_menu();
+                            }
+                        });
                     }
                     ConsoleRow::Saved { id, title, ago, preview } => {
                         if resp.hovered() {
@@ -652,6 +682,12 @@ enum ConsolePick {
     Open(u64),
     /// Delete a saved console.
     Delete(u64),
+    /// Close these open tabs (a console, or all of a connection's).
+    Close(Vec<usize>),
+    /// Close an open console and delete it.
+    DeleteOpen(usize),
+    /// Ask, then close and delete all of a connection's consoles.
+    DeleteAll(String),
     /// Collapse or expand a connection's group.
     Toggle(String),
 }
@@ -701,6 +737,7 @@ impl DataBugApp {
             dialog: None,
             editing_conn: None,
             confirm: None,
+            console_delete: None,
             toasts: Vec::new(),
             demo: screenshot.as_ref().filter(|_| std::env::var("DATABUG_SHOT_SCENE").as_deref() == Ok("demo")).map(|dir| demo::Demo::new(dir.clone())),
             screenshot: screenshot.filter(|_| std::env::var("DATABUG_SHOT_SCENE").as_deref() != Ok("demo")).map(|path| ScreenshotPlan { path, step: 0, wait_frames: 0, scene: std::env::var("DATABUG_SHOT_SCENE").unwrap_or_else(|_| "main".into()) }),
@@ -3058,7 +3095,7 @@ impl DataBugApp {
     // ---------- UI ----------
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        if self.dialog.is_some() || self.confirm.is_some() || self.table_editor.is_some() || self.csv.is_some() || self.rename.is_some() || self.drop.is_some() {
+        if self.dialog.is_some() || self.confirm.is_some() || self.console_delete.is_some() || self.table_editor.is_some() || self.csv.is_some() || self.rename.is_some() || self.drop.is_some() {
             return;
         }
         // Ctrl/⌘ + Shift + T reopens the last closed console (before Ctrl/⌘ + T sees it)
@@ -4064,6 +4101,54 @@ impl DataBugApp {
             if go {
                 if let Some(ti) = self.tabs.iter().position(|t| t.id == c.tab_id) {
                     self.dispatch(ti, c.stmts, c.explain, c.edit_refresh, ctx);
+                }
+            }
+        }
+    }
+
+    /// Delete all query consoles…: says how many, then closes the
+    /// connection's tabs and deletes its consoles, open and closed.
+    fn console_delete_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(base) = self.console_delete.clone() else { return };
+        let Some(name) = self.conn(&base).map(|c| c.name.clone()) else {
+            self.console_delete = None;
+            return;
+        };
+        let tabs: Vec<usize> = self.tabs.iter().enumerate().filter(|(_, t)| ConnectionConfig::base_id(&t.conn_id) == base).map(|(i, _)| i).collect();
+        let mut docs: Vec<u64> = self.consoles_for(&base).iter().map(|e| e.id).collect();
+        docs.extend(tabs.iter().filter(|&&i| self.tabs[i].tool.is_none()).map(|&i| self.tabs[i].doc));
+        docs.sort_unstable();
+        docs.dedup();
+        let mut decision: Option<bool> = None;
+        egui::Window::new(RichText::new(format!("Delete {name}'s query consoles?")).font(bold(15.0)))
+            .id(egui::Id::new("console-delete"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, -40.0])
+            .fixed_size([440.0, 0.0])
+            .show(ctx, |ui| {
+                let n = docs.len();
+                let what = if n == 1 { "1 query console".to_string() } else { format!("{n} query consoles") };
+                ui.label(format!("This closes {name}'s open tabs and deletes {what}, with the SQL in them. It can't be undone."));
+                ui.add_space(10.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new("Delete").color(Color32::WHITE)).fill(p.danger)).clicked() {
+                        decision = Some(true);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        decision = Some(false);
+                    }
+                });
+                if ui.input(|i| i.key_pressed(Key::Escape)) {
+                    decision = Some(false);
+                }
+            });
+        if let Some(go) = decision {
+            self.console_delete = None;
+            if go {
+                self.close_tabs(tabs);
+                for d in docs {
+                    self.delete_saved_editor(d);
                 }
             }
         }
@@ -5214,6 +5299,14 @@ impl DataBugApp {
             }
             Some(ConsolePick::Open(id)) => self.reopen_request = Some(id),
             Some(ConsolePick::Delete(id)) => self.delete_saved_editor(id),
+            Some(ConsolePick::Close(tabs)) => self.close_tabs(tabs),
+            Some(ConsolePick::DeleteOpen(i)) => {
+                if let Some(doc) = self.tabs.get(i).map(|t| t.doc) {
+                    self.close_tabs(vec![i]);
+                    self.delete_saved_editor(doc);
+                }
+            }
+            Some(ConsolePick::DeleteAll(id)) => self.console_delete = Some(id),
             Some(ConsolePick::Toggle(id)) => ctx.data_mut(|d| {
                 let set: &mut HashSet<String> = d.get_temp_mut_or_default(egui::Id::new("consoles-collapsed"));
                 if !set.remove(&id) {
@@ -5366,6 +5459,7 @@ impl DataBugApp {
         self.update_window(ctx, &p);
         self.theme_window(ctx, &p);
         self.confirm_window(ctx, &p);
+        self.console_delete_window(ctx, &p);
         self.dialog_window(ctx, &p);
         self.modal_windows(ctx, &p);
         self.toasts(ctx, &p);

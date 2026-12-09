@@ -6,6 +6,10 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- Query consoles list: right-click a console to close or delete it, or a connection to close all its open tabs or delete all its query consoles (it asks first)
+
 ## [0.29.0] - 2026-12-09
 
 ### Added

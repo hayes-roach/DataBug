@@ -90,14 +90,14 @@ impl ConnDialog {
                     };
                     field(ui, "Name");
                     let hint = self.default_name();
-                    input(ui, p, egui::TextEdit::singleline(&mut self.cfg.name).hint_text(hint), 380.0);
+                    input(ui, p, egui::TextEdit::singleline(&mut self.cfg.name).id_salt("conn-name").hint_text(hint), 380.0);
                     ui.end_row();
                     match self.cfg.kind {
                         DbKind::Sqlite | DbKind::DuckDb => {
                             let duck = self.cfg.kind == DbKind::DuckDb;
                             field(ui, "Database file");
                             field_row(ui, |ui| {
-                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.path).hint_text(if duck { "/path/to/analytics.duckdb or :memory:" } else { "/path/to/database.db" }), 296.0);
+                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.path).id_salt("conn-path").hint_text(if duck { "/path/to/analytics.duckdb or :memory:" } else { "/path/to/database.db" }), 296.0);
                                 if ui.add(egui::Button::new("Browse…").min_size(egui::vec2(76.0, FIELD_H))).clicked() {
                                     let dialog = if duck { rfd::FileDialog::new().add_filter("DuckDB", &["duckdb", "ddb", "db"]) } else { rfd::FileDialog::new().add_filter("SQLite", &["db", "sqlite", "sqlite3", "db3"]) };
                                     if let Some(f) = dialog.add_filter("All files", &["*"]).pick_file() {
@@ -115,17 +115,17 @@ impl ConnDialog {
                         kind => {
                             if let Some(hint) = uri_hint(kind) {
                                 field(ui, if kind == DbKind::Oracle { "TNS / descriptor" } else { "URI" });
-                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.uri).hint_text(hint), 380.0);
+                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.uri).id_salt("conn-uri").hint_text(hint), 380.0);
                                 ui.end_row();
                             }
                             if uri_hint(kind).is_none() || self.cfg.uri.is_empty() {
                                 field(ui, "Host");
                                 field_row(ui, |ui| {
-                                    input(ui, p, egui::TextEdit::singleline(&mut self.cfg.host).hint_text("localhost"), 260.0);
+                                    input(ui, p, egui::TextEdit::singleline(&mut self.cfg.host).id_salt("conn-host").hint_text("localhost"), 260.0);
                                     ui.add_space(16.0);
                                     ui.label(RichText::new("Port").color(p.muted));
                                     ui.add_space(8.0);
-                                    port_input(ui, p, &mut self.cfg.port);
+                                    port_input(ui, p, "conn-port", &mut self.cfg.port);
                                 });
                                 ui.end_row();
                             }
@@ -190,11 +190,11 @@ impl ConnDialog {
                                     } else {
                                         ""
                                     };
-                                    input(ui, p, egui::TextEdit::singleline(&mut self.cfg.user).hint_text(user_hint), 380.0);
+                                    input(ui, p, egui::TextEdit::singleline(&mut self.cfg.user).id_salt("conn-user").hint_text(user_hint), 380.0);
                                     ui.end_row();
                                     field(ui, if influx && self.cfg.user.is_empty() { "API token" } else { "Password" });
                                     field_row(ui, |ui| {
-                                        input(ui, p, egui::TextEdit::singleline(&mut self.password).password(true), 220.0);
+                                        input(ui, p, egui::TextEdit::singleline(&mut self.password).id_salt("conn-password").password(true), 220.0);
                                         ui.add_space(8.0);
                                         ui.label(RichText::new("Saved in the system keychain").size(11.5).color(p.faint));
                                     });
@@ -226,20 +226,20 @@ impl ConnDialog {
                             if kind != DbKind::Oracle || self.cfg.uri.is_empty() {
                                 let (label, hint) = database_field(kind, self.cfg.oracle_sid);
                                 field(ui, label);
-                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.database).hint_text(hint), 380.0);
+                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.database).id_salt("conn-database").hint_text(hint), 380.0);
                                 ui.end_row();
                             }
                             if kind == DbKind::InfluxDb {
                                 field(ui, "Organization");
-                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.org).hint_text("InfluxDB 2.x, for Flux queries"), 380.0);
+                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.org).id_salt("conn-org").hint_text("InfluxDB 2.x, for Flux queries"), 380.0);
                                 ui.end_row();
                             }
                             if matches!(kind, DbKind::Db2 | DbKind::Spark) {
                                 field(ui, "ODBC driver");
-                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.odbc_driver).hint_text(if kind == DbKind::Db2 { "IBM DB2 ODBC DRIVER" } else { "Simba Spark ODBC Driver" }), 380.0);
+                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.odbc_driver).id_salt("conn-odbc-driver").hint_text(if kind == DbKind::Db2 { "IBM DB2 ODBC DRIVER" } else { "Simba Spark ODBC Driver" }), 380.0);
                                 ui.end_row();
                                 field(ui, "ODBC options");
-                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.odbc_options).hint_text(if kind == DbKind::Db2 { "e.g. CURRENTSCHEMA=STORE" } else { "e.g. ThriftTransport=2;HTTPPath=cliservice" }), 380.0)
+                                input(ui, p, egui::TextEdit::singleline(&mut self.cfg.odbc_options).id_salt("conn-odbc-options").hint_text(if kind == DbKind::Db2 { "e.g. CURRENTSCHEMA=STORE" } else { "e.g. ThriftTransport=2;HTTPPath=cliservice" }), 380.0)
                                     .on_hover_text("Extra key=value; pairs for the ODBC connection string. Don't put the password here.");
                                 ui.end_row();
                             }
@@ -407,17 +407,15 @@ impl ConnDialog {
         let Some(t) = self.cfg.ssh.as_mut() else { return };
         label_cell(ui, p, "SSH host");
         field_row(ui, |ui| {
-            input(ui, p, egui::TextEdit::singleline(&mut t.host).hint_text("bastion.example.com"), 280.0);
+            input(ui, p, egui::TextEdit::singleline(&mut t.host).id_salt("conn-ssh-host").hint_text("bastion.example.com"), 280.0);
             ui.add_space(8.0);
             ui.label(RichText::new("Port").color(p.muted));
-            let mut port = t.port.to_string();
-            if input(ui, p, egui::TextEdit::singleline(&mut port), 64.0).changed() {
-                t.port = port.trim().parse().unwrap_or(t.port);
-            }
+            ui.add_space(8.0);
+            port_input(ui, p, "conn-ssh-port", &mut t.port);
         });
         ui.end_row();
         label_cell(ui, p, "SSH user");
-        input(ui, p, egui::TextEdit::singleline(&mut t.user), 380.0);
+        input(ui, p, egui::TextEdit::singleline(&mut t.user).id_salt("conn-ssh-user"), 380.0);
         ui.end_row();
         label_cell(ui, p, "Sign in with");
         ui.horizontal(|ui| {
@@ -429,13 +427,13 @@ impl ConnDialog {
         match t.auth {
             SshAuth::Password => {
                 label_cell(ui, p, "SSH password");
-                input(ui, p, egui::TextEdit::singleline(&mut self.ssh_secret).password(true), 220.0);
+                input(ui, p, egui::TextEdit::singleline(&mut self.ssh_secret).id_salt("conn-ssh-password").password(true), 220.0);
                 ui.end_row();
             }
             SshAuth::Key => {
                 label_cell(ui, p, "Key file");
                 field_row(ui, |ui| {
-                    input(ui, p, egui::TextEdit::singleline(&mut t.key_path).hint_text("~/.ssh/id_ed25519"), 290.0);
+                    input(ui, p, egui::TextEdit::singleline(&mut t.key_path).id_salt("conn-ssh-key-path").hint_text("~/.ssh/id_ed25519"), 290.0);
                     ui.add_space(6.0);
                     if ui.add(egui::Button::new("Browse…").min_size(egui::vec2(76.0, FIELD_H))).clicked() {
                         let mut d = rfd::FileDialog::new();
@@ -449,7 +447,7 @@ impl ConnDialog {
                 });
                 ui.end_row();
                 label_cell(ui, p, "Passphrase");
-                input(ui, p, egui::TextEdit::singleline(&mut self.ssh_secret).password(true).hint_text("if the key has one"), 220.0);
+                input(ui, p, egui::TextEdit::singleline(&mut self.ssh_secret).id_salt("conn-ssh-passphrase").password(true).hint_text("if the key has one"), 220.0);
                 ui.end_row();
             }
             SshAuth::Agent => {
@@ -686,8 +684,8 @@ use crate::theme::FIELD_H;
 
 /// The port number: a small text field like the others, digits only, centred.
 /// An empty or out-of-range entry keeps the previous port (outlined in red).
-fn port_input(ui: &mut egui::Ui, p: &Palette, port: &mut u16) {
-    let id = ui.make_persistent_id("port-text");
+fn port_input(ui: &mut egui::Ui, p: &Palette, id_salt: &str, port: &mut u16) -> egui::Response {
+    let id = ui.make_persistent_id(id_salt);
     // the text being typed, kept while it still matches the port it produced
     let mut text = ui.data_mut(|d| d.get_temp::<(u16, String)>(id)).filter(|(v, _)| *v == *port).map(|(_, t)| t).unwrap_or_else(|| port.to_string());
     let out = egui::Frame::new()
@@ -696,7 +694,16 @@ fn port_input(ui: &mut egui::Ui, p: &Palette, port: &mut u16) {
         .corner_radius(CornerRadius::same(6))
         .inner_margin(Margin::symmetric(6, 5))
         .show(ui, |ui| {
-            ui.add(egui::TextEdit::singleline(&mut text).frame(false).margin(Margin::ZERO).font(egui::FontId::proportional(13.5)).horizontal_align(egui::Align::Center).char_limit(5).desired_width(40.0))
+            let te_out = egui::TextEdit::singleline(&mut text)
+                .id_salt(id_salt)
+                .frame(false)
+                .margin(Margin::ZERO)
+                .font(egui::FontId::proportional(13.5))
+                .horizontal_align(egui::Align::Center)
+                .char_limit(5)
+                .desired_width(40.0)
+                .show(ui);
+            crate::theme::handle_select_all(ui, te_out)
         });
     text.retain(|c| c.is_ascii_digit());
     let parsed = text.parse::<u16>().ok().filter(|v| *v > 0);
@@ -717,5 +724,76 @@ fn port_input(ui: &mut egui::Ui, p: &Palette, port: &mut u16) {
     if let Some(c) = stroke {
         ui.painter().rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0_f32, c), egui::StrokeKind::Inside);
     }
-    out.inner.on_hover_text("Port (1–65535)");
+    out.inner.on_hover_text("Port (1–65535)")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_ports(ctx: &egui::Context, db_port: &mut u16, ssh_port: &mut u16, events: Vec<egui::Event>) -> (egui::Id, egui::Id, egui::Id, egui::Id) {
+        let p = &crate::theme::DARK;
+        let mut ids = (egui::Id::NULL, egui::Id::NULL, egui::Id::NULL, egui::Id::NULL);
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 200.0))),
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let db_temp = ui.make_persistent_id("conn-port");
+                let db_id = port_input(ui, p, "conn-port", db_port).id;
+                let ssh_temp = ui.make_persistent_id("conn-ssh-port");
+                let ssh_id = port_input(ui, p, "conn-ssh-port", ssh_port).id;
+                ids = (db_id, ssh_id, db_temp, ssh_temp);
+            });
+        });
+        ids
+    }
+
+    #[test]
+    fn port_input_separate_salts_edit_and_clear_without_reset() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx, "", "");
+        let mut db_port = 5432_u16;
+        let mut ssh_port = 22_u16;
+
+        let (_, ssh_id, db_temp, ssh_temp) = run_ports(&ctx, &mut db_port, &mut ssh_port, vec![]);
+        ctx.memory_mut(|m| m.request_focus(ssh_id));
+        run_ports(&ctx, &mut db_port, &mut ssh_port, vec![]);
+        assert!(ctx.memory(|m| m.has_focus(ssh_id)));
+
+        // Select all in SSH port (using physical key for non-Latin layout) and clear with Backspace
+        let cmd_a = egui::Event::Key {
+            key: egui::Key::F,
+            physical_key: Some(egui::Key::A),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers { mac_cmd: true, command: true, ..egui::Modifiers::NONE },
+        };
+        run_ports(&ctx, &mut db_port, &mut ssh_port, vec![cmd_a]);
+        let bs = egui::Event::Key {
+            key: egui::Key::Backspace,
+            physical_key: Some(egui::Key::Backspace),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run_ports(&ctx, &mut db_port, &mut ssh_port, vec![bs]);
+
+        // Clearing keeps the previous valid port value while preserving the empty edit buffer
+        assert_eq!(ssh_port, 22);
+        assert_eq!(db_port, 5432);
+        assert_eq!(ctx.data(|d| d.get_temp::<(u16, String)>(ssh_temp)), Some((22, String::new())));
+        assert_eq!(ctx.data(|d| d.get_temp::<(u16, String)>(db_temp)), Some((5432, "5432".to_string())));
+
+        // Another idle frame must not reset the cleared SSH port text back to "22"
+        run_ports(&ctx, &mut db_port, &mut ssh_port, vec![]);
+        assert_eq!(ctx.data(|d| d.get_temp::<(u16, String)>(ssh_temp)), Some((22, String::new())));
+
+        // Typing a new port updates only ssh_port
+        run_ports(&ctx, &mut db_port, &mut ssh_port, vec![egui::Event::Text("2222".into())]);
+        assert_eq!(ssh_port, 2222);
+        assert_eq!(db_port, 5432);
+    }
 }

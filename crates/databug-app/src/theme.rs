@@ -813,6 +813,34 @@ pub const FIELD_H: f32 = 30.0;
 /// Height of text fields in rows of fields (table editor, CSV column mapping).
 pub const FIELD_H_COMPACT: f32 = 26.0;
 
+/// Handle `Cmd/Ctrl + A` on a focused `TextEdit`, including non-Latin keyboard
+/// layouts where the logical key is not `Key::A` but `physical_key` is.
+pub(crate) fn handle_select_all(ui: &egui::Ui, mut out: egui::text_edit::TextEditOutput) -> egui::Response {
+    if !out.response.has_focus() {
+        return out.response;
+    }
+    let select_all = ui.input_mut(|i| {
+        let mut matched = false;
+        i.events.retain(|ev| {
+            if let egui::Event::Key { pressed: true, key, physical_key, modifiers, .. } = ev {
+                let cmd = (modifiers.command || modifiers.mac_cmd) && !modifiers.alt && !modifiers.shift;
+                if cmd && (*key == egui::Key::A || *physical_key == Some(egui::Key::A)) {
+                    matched = true;
+                    return false;
+                }
+            }
+            true
+        });
+        matched
+    });
+    if select_all {
+        let end = if out.galley.is_empty() { egui::text::CCursor::new(0) } else { out.galley.end().ccursor };
+        out.state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), end)));
+        out.state.store(ui.ctx(), out.response.id);
+    }
+    out.response
+}
+
 /// The one text-field style used everywhere: panel fill, thin border, 6 px
 /// corners, accent border while focused, text centred vertically. `width`
 /// is the outer width (`f32::INFINITY` fills the row).
@@ -823,14 +851,18 @@ pub fn text_field(ui: &mut egui::Ui, p: &Palette, edit: egui::TextEdit<'_>, widt
     let inner = rect.shrink2(egui::vec2(9.0, 1.0));
     // typed text in the text color, the placeholder (hint) in grey: the theme
     // forces every text to one color, which made hints look like values
-    let r = ui
+    let out = ui
         .scope(|ui| {
             ui.visuals_mut().override_text_color = None;
             ui.visuals_mut().widgets.noninteractive.fg_stroke.color = p.faint;
             ui.visuals_mut().widgets.inactive.fg_stroke.color = p.faint;
-            ui.put(inner, edit.text_color(p.text).frame(false).margin(Margin::ZERO).vertical_align(egui::Align::Center).desired_width(inner.width()))
+            ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)), |ui| {
+                edit.text_color(p.text).frame(false).margin(Margin::ZERO).vertical_align(egui::Align::Center).desired_width(inner.width()).show(ui)
+            })
+            .inner
         })
         .inner;
+    let r = handle_select_all(ui, out);
     let stroke = if r.has_focus() {
         Stroke::new(1.0_f32, p.accent)
     } else if ui.rect_contains_pointer(rect) && ui.is_enabled() {
@@ -901,4 +933,100 @@ pub fn checkbox(ui: &mut egui::Ui, p: &Palette, on: &mut bool, label: impl Into<
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     resp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_text_field(ctx: &egui::Context, text: &mut String, password: bool, hint: Option<&str>, events: Vec<egui::Event>) -> egui::Id {
+        let p = &DARK;
+        let mut id = egui::Id::NULL;
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 200.0))),
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let mut edit = egui::TextEdit::singleline(text).id_salt("test-field").password(password);
+                if let Some(h) = hint {
+                    edit = edit.hint_text(h);
+                }
+                id = text_field(ui, p, edit, 240.0, FIELD_H).id;
+            });
+        });
+        id
+    }
+
+    fn selected_range(ctx: &egui::Context, id: egui::Id) -> Option<std::ops::Range<usize>> {
+        let r = egui::TextEdit::load_state(ctx, id)?.cursor.char_range()?;
+        Some(r.primary.index.min(r.secondary.index)..r.primary.index.max(r.secondary.index))
+    }
+
+    #[test]
+    fn cmd_a_selects_all_in_text_field() {
+        let ctx = egui::Context::default();
+        install_fonts(&ctx, "", "");
+        let mut text = "postgres://localhost:5432/app".to_string();
+        let id = run_text_field(&ctx, &mut text, false, None, vec![]);
+        ctx.memory_mut(|m| m.request_focus(id));
+        run_text_field(&ctx, &mut text, false, None, vec![]);
+        assert!(ctx.memory(|m| m.has_focus(id)));
+
+        let ev = egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: Some(egui::Key::A),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        run_text_field(&ctx, &mut text, false, None, vec![ev]);
+        assert_eq!(selected_range(&ctx, id), Some(0..text.chars().count()));
+        assert!(!ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { .. }))), "Cmd+A event should be consumed");
+    }
+
+    #[test]
+    fn cmd_a_with_physical_key_selects_all_on_non_latin_layout() {
+        for password in [false, true] {
+            let ctx = egui::Context::default();
+            install_fonts(&ctx, "", "");
+            let mut text = "super-secret-value".to_string();
+            let id = run_text_field(&ctx, &mut text, password, None, vec![]);
+            ctx.memory_mut(|m| m.request_focus(id));
+            run_text_field(&ctx, &mut text, password, None, vec![]);
+            assert!(ctx.memory(|m| m.has_focus(id)));
+
+            // Russian keyboard layout on macOS: logical key is not Key::A, physical_key is Key::A
+            let ev = egui::Event::Key {
+                key: egui::Key::F,
+                physical_key: Some(egui::Key::A),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers { mac_cmd: true, command: true, ..egui::Modifiers::NONE },
+            };
+            run_text_field(&ctx, &mut text, password, None, vec![ev]);
+            assert_eq!(selected_range(&ctx, id), Some(0..text.chars().count()), "password={password}");
+        }
+    }
+
+    #[test]
+    fn cmd_a_on_empty_field_with_hint_keeps_zero_range() {
+        let ctx = egui::Context::default();
+        install_fonts(&ctx, "", "");
+        let mut text = String::new();
+        let id = run_text_field(&ctx, &mut text, false, Some("localhost"), vec![]);
+        ctx.memory_mut(|m| m.request_focus(id));
+        run_text_field(&ctx, &mut text, false, Some("localhost"), vec![]);
+
+        let ev = egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: Some(egui::Key::A),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        run_text_field(&ctx, &mut text, false, Some("localhost"), vec![ev]);
+        assert_eq!(selected_range(&ctx, id), Some(0..0));
+    }
 }

@@ -15,6 +15,7 @@ pub mod format;
 pub mod lexer;
 pub mod mongo;
 pub mod mongo_docs;
+pub mod params;
 pub mod redis;
 pub mod rename;
 pub mod split;

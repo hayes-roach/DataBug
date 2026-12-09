@@ -18,6 +18,7 @@ mod docview;
 mod drop_dialog;
 mod editor;
 mod grid;
+mod params_dialog;
 mod plan_view;
 mod session;
 mod store;

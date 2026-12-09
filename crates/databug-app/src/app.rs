@@ -13,6 +13,7 @@ use crate::rename_dialog::{RenameDialog, RenameOutcome};
 use crate::table_editor::{EditorOutcome, TableEditor};
 use crate::editor::Editor;
 use crate::grid::{fmt_duration, group, EditTarget, GridAction, ResultView};
+use crate::params_dialog::{ParamsDialog, ParamsOutcome};
 use crate::plan_view::PlanView;
 use crate::session::{Cmd, Ev, EvSender, Session, SessionId};
 use crate::store::{HistoryEntry, Project, SavedEditor, Settings, Store};
@@ -86,6 +87,12 @@ struct Running {
     result_for_stmt: HashMap<usize, usize>,
 }
 
+enum TabFileAction {
+    Open,
+    Save(usize),
+    SaveAs(usize),
+}
+
 struct Tab {
     id: u64,
     conn_id: String,
@@ -108,6 +115,18 @@ struct Tab {
     /// editor version last copied into it (0 forces a copy).
     doc: u64,
     synced: u64,
+    /// Local `.sql` file backing this tab, if opened or saved to disk.
+    file_path: Option<std::path::PathBuf>,
+    /// Editor version when `file_path` was last loaded or saved.
+    saved_version: Option<u64>,
+    /// Last entered query parameter values for this tab.
+    param_values: HashMap<String, String>,
+}
+
+impl Tab {
+    fn is_dirty(&self) -> bool {
+        self.file_path.is_some() && self.saved_version != Some(self.editor.version())
+    }
 }
 
 struct CatalogEntry {
@@ -246,6 +265,7 @@ pub struct DataBugApp {
     drop: Option<DropDialog>,
     /// SQL Server: New assembly, or an assembly's Properties.
     assembly: Option<AssemblyDialog>,
+    params: Option<ParamsDialog>,
     pending_sources: HashMap<u64, SourcePurpose>,
     dialog: Option<ConnDialog>,
     editing_conn: Option<String>,
@@ -733,6 +753,7 @@ impl DataBugApp {
             rename: None,
             drop: None,
             assembly: None,
+            params: None,
             pending_sources: HashMap::new(),
             dialog: None,
             editing_conn: None,
@@ -1010,6 +1031,9 @@ impl DataBugApp {
             after_job: None,
             doc,
             synced: 0,
+            file_path: None,
+            saved_version: None,
+            param_values: HashMap::new(),
         });
         self.active = self.tabs.len() - 1;
         self.ensure_catalog(conn_id, ctx);
@@ -1083,9 +1107,10 @@ impl DataBugApp {
                 e.title = t.title.clone();
                 e.conn_id = t.conn_id.clone();
                 e.schema = schema;
+                e.file_path = t.file_path.clone();
             }
             (false, None) => {
-                self.editors.push(SavedEditor { id: t.doc, conn_id: t.conn_id.clone(), title: t.title.clone(), text: t.editor.text.clone(), schema, updated: now_secs() });
+                self.editors.push(SavedEditor { id: t.doc, conn_id: t.conn_id.clone(), title: t.title.clone(), text: t.editor.text.clone(), schema, file_path: t.file_path.clone(), updated: now_secs() });
                 // keep the list bounded: drop the oldest closed consoles
                 while self.editors.len() > MAX_SAVED_EDITORS {
                     let open: HashSet<u64> = self.tabs.iter().map(|t| t.doc).collect();
@@ -1138,8 +1163,11 @@ impl DataBugApp {
         let t = &mut self.tabs[ti];
         t.doc = e.id;
         t.title = e.title;
+        t.file_path = e.file_path;
+        t.saved_version = t.file_path.as_ref().map(|_| t.editor.version());
         t.synced = t.editor.version();
         t.editor.set_schema(e.schema);
+        t.editor.clear_undo();
         t.editor.select(0..0);
     }
 
@@ -1291,6 +1319,14 @@ impl DataBugApp {
             return;
         }
         let tab_id = tab.id;
+        let dialect = tab.editor.dialect;
+        let stmt_texts: Vec<&str> = stmts.iter().map(|(s, _)| s.as_str()).collect();
+        let params = databug_sql::params::find_params_in_stmts(&stmt_texts, dialect);
+        if !params.is_empty() {
+            let prev = tab.param_values.clone();
+            self.params = Some(ParamsDialog::new(tab_id, params, &prev, stmts, explain, None));
+            return;
+        }
         self.check_and_dispatch(tab_id, stmts, explain, None, ctx);
     }
 
@@ -3032,6 +3068,9 @@ impl DataBugApp {
             after_job: None,
             doc: 0,
             synced: 0,
+            file_path: None,
+            saved_version: None,
+            param_values: HashMap::new(),
         });
         self.active = self.tabs.len() - 1;
     }
@@ -3095,7 +3134,11 @@ impl DataBugApp {
     // ---------- UI ----------
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        if self.dialog.is_some() || self.confirm.is_some() || self.console_delete.is_some() || self.table_editor.is_some() || self.csv.is_some() || self.rename.is_some() || self.drop.is_some() {
+        if self.dialog.is_some() || self.confirm.is_some() || self.console_delete.is_some() || self.table_editor.is_some() || self.csv.is_some() || self.rename.is_some() || self.drop.is_some() || self.params.is_some() {
+            return;
+        }
+        if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::O))) {
+            self.open_sql_file(ctx);
             return;
         }
         // Ctrl/⌘ + Shift + T reopens the last closed console (before Ctrl/⌘ + T sees it)
@@ -3134,15 +3177,22 @@ impl DataBugApp {
             return;
         }
         let sc = |m: Modifiers, k: Key| KeyboardShortcut::new(m, k);
-        let (run_all, run, format, new_tab, close_tab, explain) = ctx.input_mut(|i| {
+        let (run_all, run, format, new_tab, close_tab, explain, save_as, save) = ctx.input_mut(|i| {
             let run_all = i.consume_shortcut(&sc(Modifiers::COMMAND | Modifiers::SHIFT, Key::Enter));
             let run = i.consume_shortcut(&sc(Modifiers::COMMAND, Key::Enter));
             let format = i.consume_shortcut(&sc(Modifiers::CTRL | Modifiers::ALT, Key::L)) || i.consume_shortcut(&sc(Modifiers::COMMAND | Modifiers::ALT, Key::L)) || i.consume_shortcut(&sc(Modifiers::COMMAND | Modifiers::SHIFT, Key::F));
             let new_tab = i.consume_shortcut(&sc(Modifiers::COMMAND, Key::T));
             let close_tab = i.consume_shortcut(&sc(Modifiers::COMMAND, Key::W));
             let explain = i.consume_shortcut(&sc(Modifiers::COMMAND | Modifiers::SHIFT, Key::E));
-            (run_all, run, format, new_tab, close_tab, explain)
+            let save_as = i.consume_shortcut(&sc(Modifiers::COMMAND | Modifiers::SHIFT, Key::S));
+            let save = !save_as && i.consume_shortcut(&sc(Modifiers::COMMAND, Key::S));
+            (run_all, run, format, new_tab, close_tab, explain, save_as, save)
         });
+        if save_as {
+            self.save_active_file(true);
+        } else if save {
+            self.save_active_file(false);
+        }
         if run_all {
             self.request_run(true, None, ctx);
         } else if run {
@@ -3183,6 +3233,118 @@ impl DataBugApp {
                 t.editor.set_text(f);
             }
         }
+    }
+
+    fn open_sql_file(&mut self, ctx: &egui::Context) {
+        let Some(conn_id) = self
+            .tabs
+            .get(self.active)
+            .map(|t| t.conn_id.clone())
+            .or_else(|| self.connections.first().map(|c| c.id.clone()))
+        else {
+            self.toast("Add a connection first to open a SQL file");
+            return;
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("SQL", &["sql"])
+            .add_filter("All files", &["*"])
+            .pick_file()
+        else {
+            return;
+        };
+        if let Some(i) = self.tabs.iter().position(|t| t.file_path.as_ref() == Some(&path)) {
+            self.active = i;
+            self.tabs[i].editor.focus();
+            return;
+        }
+        let text = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(e) => {
+                self.toast(format!("Couldn't open {}: {e}", path.display()));
+                return;
+            }
+        };
+        let filename = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "query.sql".into());
+        let ti = self.open_console(&conn_id, Some(text), ctx);
+        let t = &mut self.tabs[ti];
+        t.title = filename;
+        t.file_path = Some(path);
+        t.saved_version = Some(t.editor.version());
+        t.synced = 0;
+        t.editor.clear_undo();
+        t.editor.select(0..0);
+    }
+
+    fn save_active_file(&mut self, save_as: bool) {
+        self.save_tab_file(self.active, save_as);
+    }
+
+    fn handle_tab_file_action(&mut self, action: TabFileAction, ctx: &egui::Context) {
+        match action {
+            TabFileAction::Open => self.open_sql_file(ctx),
+            TabFileAction::Save(i) => self.save_tab_file(i, false),
+            TabFileAction::SaveAs(i) => self.save_tab_file(i, true),
+        }
+    }
+
+    fn save_tab_file(&mut self, ti: usize, save_as: bool) {
+        let Some(t) = self.tabs.get(ti).filter(|t| t.tool.is_none()) else {
+            return;
+        };
+        let path = if !save_as {
+            t.file_path.clone()
+        } else {
+            None
+        };
+        let path = match path {
+            Some(p) => p,
+            None => {
+                let default_name = t
+                    .file_path
+                    .as_ref()
+                    .and_then(|p| p.file_name())
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| {
+                        let base = t.title.trim();
+                        if base.ends_with(".sql") {
+                            base.to_string()
+                        } else if base.is_empty() {
+                            "query.sql".to_string()
+                        } else {
+                            format!("{base}.sql")
+                        }
+                    });
+                let mut dlg = rfd::FileDialog::new()
+                    .add_filter("SQL", &["sql"])
+                    .add_filter("All files", &["*"])
+                    .set_file_name(&default_name);
+                if let Some(dir) = t.file_path.as_ref().and_then(|p| p.parent()) {
+                    dlg = dlg.set_directory(dir);
+                }
+                let Some(picked) = dlg.save_file() else {
+                    return;
+                };
+                picked
+            }
+        };
+        let contents = self.tabs[ti].editor.text.clone();
+        if let Err(e) = write_file_atomic(&path, contents.as_bytes()) {
+            self.toast(format!("Couldn't save {}: {e}", path.display()));
+            return;
+        }
+        let filename = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "query.sql".into());
+        let t = &mut self.tabs[ti];
+        t.file_path = Some(path);
+        t.title = filename.clone();
+        t.saved_version = Some(t.editor.version());
+        t.synced = 0;
+        self.toast(format!("Saved {filename}"));
     }
 
     /// The bar above the editor: Run, Explain, Cancel, the transaction mode
@@ -3298,6 +3460,22 @@ impl DataBugApp {
             if tb::button(ui, p, Kind::Ghost, Some(Icon::Format), "", false, true).on_hover_text("Reformat the query console  (Ctrl + Alt + L)").clicked() {
                 actions.push(10);
             }
+            let file_btn = tb::button(ui, p, Kind::Ghost, None, "File", true, true).on_hover_text("Open or save local .sql files");
+            tb::dropdown(ui, &file_btn, 210.0, |ui| {
+                let sc = |k: &str| if cfg!(target_os = "macos") { format!("⌘{k}") } else { format!("Ctrl+{k}") };
+                if ui.add(egui::Button::new("Open .sql…").shortcut_text(sc("O"))).clicked() {
+                    actions.push(12);
+                    tb::close(ui);
+                }
+                if ui.add(egui::Button::new("Save").shortcut_text(sc("S"))).clicked() {
+                    actions.push(13);
+                    tb::close(ui);
+                }
+                if ui.add(egui::Button::new("Save As…").shortcut_text(sc("Shift+S"))).clicked() {
+                    actions.push(14);
+                    tb::close(ui);
+                }
+            });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 // the console's database and schema
@@ -3416,6 +3594,9 @@ impl DataBugApp {
                         t.bottom = if t.bottom == BottomTab::History { BottomTab::Output } else { BottomTab::History };
                     }
                 }
+                12 => self.open_sql_file(ctx),
+                13 => self.save_active_file(false),
+                14 => self.save_active_file(true),
                 _ => {}
             }
         }
@@ -3602,10 +3783,11 @@ impl DataBugApp {
         });
     }
 
-    fn tab_strip(&mut self, ui: &mut egui::Ui, p: &Palette) -> (Option<usize>, Vec<usize>, bool) {
+    fn tab_strip(&mut self, ui: &mut egui::Ui, p: &Palette) -> (Option<usize>, Vec<usize>, bool, Option<TabFileAction>) {
         let mut select = None;
         let mut close: Vec<usize> = Vec::new();
         let mut new_tab = false;
+        let mut file_action: Option<TabFileAction> = None;
         let n_tabs = self.tabs.len();
         let live_tabs: HashSet<u64> = self.tabs.iter().filter(|t| self.liveness(ConnectionConfig::base_id(&t.conn_id)).0).map(|t| t.id).collect();
         // "query console 2 [store / public]": the name, then where it runs
@@ -3620,12 +3802,20 @@ impl DataBugApp {
                         let mut job = egui::text::LayoutJob::default();
                         let name_fmt = egui::TextFormat { font_id: if active { bold(12.5) } else { FontId::proportional(12.5) }, color: if active { p.text } else { p.muted }, ..Default::default() };
                         job.append(&t.title, 0.0, name_fmt);
+                        if t.is_dirty() {
+                            job.append(" *", 0.0, egui::TextFormat { font_id: bold(12.5), color: p.accent, ..Default::default() });
+                        }
                         if !scopes[i].is_empty() {
                             job.append(&format!("[{}]", scopes[i]), 5.0, egui::TextFormat { font_id: FontId::proportional(12.5), color: if active { p.muted } else { p.faint }, ..Default::default() });
                         }
                         let title_galley = ui.fonts(|f| f.layout_job(job));
                         let w = title_galley.size().x + 52.0;
                         let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 30.0), Sense::click());
+                        let resp = if let Some(path) = &t.file_path {
+                            resp.on_hover_text(path.display().to_string())
+                        } else {
+                            resp
+                        };
                         if active {
                             ui.painter().rect_filled(rect.shrink2(egui::vec2(0.0, 2.0)), CornerRadius::same(6), p.raised);
                             ui.painter().line_segment([egui::pos2(rect.left() + 8.0, rect.bottom() - 1.0), egui::pos2(rect.right() - 8.0, rect.bottom() - 1.0)], Stroke::new(2.0_f32, p.accent));
@@ -3663,6 +3853,21 @@ impl DataBugApp {
                         }
                         resp.context_menu(|ui| {
                             ui.set_min_width(190.0);
+                            if t.tool.is_none() {
+                                if ui.button("Open .sql file…").clicked() {
+                                    file_action = Some(TabFileAction::Open);
+                                    ui.close_menu();
+                                }
+                                if ui.button("Save").clicked() {
+                                    file_action = Some(TabFileAction::Save(i));
+                                    ui.close_menu();
+                                }
+                                if ui.button("Save As…").clicked() {
+                                    file_action = Some(TabFileAction::SaveAs(i));
+                                    ui.close_menu();
+                                }
+                                ui.separator();
+                            }
                             if ui.button("Close").clicked() {
                                 close = vec![i];
                                 ui.close_menu();
@@ -3692,7 +3897,7 @@ impl DataBugApp {
                 new_tab = true;
             }
         });
-        (select, close, new_tab)
+        (select, close, new_tab, file_action)
     }
 
     /// What the Consoles panel lists: per connection with an open tab or a
@@ -4357,6 +4562,32 @@ impl DataBugApp {
                 }
             }
         }
+        if let Some(pd) = self.params.as_mut() {
+            match pd.show(ctx, p) {
+                ParamsOutcome::Open => {}
+                ParamsOutcome::Cancel => self.params = None,
+                ParamsOutcome::Run => {
+                    let pd = self.params.take().unwrap();
+                    let values = pd.values_map();
+                    if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == pd.tab_id) {
+                        for (k, v) in &values {
+                            tab.param_values.insert(k.clone(), v.clone());
+                        }
+                        let dialect = tab.editor.dialect;
+                        let substituted: Vec<(String, Range<usize>)> = pd
+                            .stmts
+                            .into_iter()
+                            .map(|(sql, range)| (databug_sql::params::substitute_params(&sql, dialect, &values), range))
+                            .collect();
+                        self.check_and_dispatch(pd.tab_id, substituted, pd.explain, pd.edit_refresh, ctx);
+                    }
+                }
+                ParamsOutcome::RunAsIs => {
+                    let pd = self.params.take().unwrap();
+                    self.check_and_dispatch(pd.tab_id, pd.stmts, pd.explain, pd.edit_refresh, ctx);
+                }
+            }
+        }
     }
 
     /// CSV imports can be thousands of statements: run them as one job in a
@@ -4638,7 +4869,7 @@ impl DataBugApp {
                             self.flush_editors(false);
                             self.close_tab(ti);
                             let next = self.editors.iter().map(|e| e.id).max().unwrap_or(0) + 100;
-                            self.editors.push(SavedEditor { id: next, conn_id: id, title: "Low stock".into(), text: "SELECT name, stock FROM products WHERE stock < 10;".into(), schema: None, updated: now_secs().saturating_sub(3 * 3600) });
+                            self.editors.push(SavedEditor { id: next, conn_id: id, title: "Low stock".into(), text: "SELECT name, stock FROM products WHERE stock < 10;".into(), schema: None, file_path: None, updated: now_secs().saturating_sub(3 * 3600) });
                             self.active = 0;
                         }
                         "usages" => {
@@ -5334,13 +5565,16 @@ impl DataBugApp {
             if self.tabs.get(self.active).map(|t| t.tool.is_some()).unwrap_or(false) {
                 island.show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
-                    let (select, close, _) = self.tab_strip(ui, &p);
+                    let (select, close, _, file_action) = self.tab_strip(ui, &p);
                     if let Some(i) = select {
                         self.active = i;
                     }
                     if !close.is_empty() {
                         self.close_tabs(close);
                         return;
+                    }
+                    if let Some(fa) = file_action {
+                        self.handle_tab_file_action(fa, ctx);
                     }
                     ui.add_space(4.0);
                     self.tool_ui(ui, &p, ctx);
@@ -5365,7 +5599,7 @@ impl DataBugApp {
             egui::CentralPanel::default().frame(egui::Frame::new()).show_inside(ui, |ui| {
                 island.show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
-                    let (select, close, new_tab) = self.tab_strip(ui, &p);
+                    let (select, close, new_tab, file_action) = self.tab_strip(ui, &p);
                     if let Some(i) = select {
                         self.active = i;
                         self.tabs[i].editor.focus();
@@ -5374,6 +5608,9 @@ impl DataBugApp {
                         if let Some(id) = self.tabs.get(self.active).map(|t| t.conn_id.clone()) {
                             actions.push(Action::NewConsole(id));
                         }
+                    }
+                    if let Some(fa) = file_action {
+                        self.handle_tab_file_action(fa, ctx);
                     }
                     ui.add_space(2.0);
                     if !close.is_empty() {
@@ -5467,7 +5704,22 @@ impl DataBugApp {
             edge_resize(ctx);
         }
     }
-}    #[test]
+}
+
+fn write_file_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "file".to_string());
+    let tmp = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    if let Err(e) = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path)) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+#[test]
     fn wheel_lines_become_small_steps() {
         let m = egui::Modifiers::NONE;
         let e = vec![egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: egui::vec2(0.0, -1.0), modifiers: m }, egui::Event::PointerGone];

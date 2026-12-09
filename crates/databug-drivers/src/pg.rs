@@ -251,20 +251,18 @@ impl PgConn {
         }
     }
 
+    pub(crate) async fn run_explain_query(&mut self, sql: &str, wrap: bool) -> anyhow::Result<Vec<SimpleQueryMessage>> {
+        run_pg_explain_guarded(&mut PgClientRunner(&self.client), sql, wrap, supports_savepoint_probe(self.kind)).await
+    }
+
     pub(crate) async fn pg_explain(&mut self, stmt: &str, analyze: bool) -> anyhow::Result<Plan> {
         let modifies = databug_sql::classify(stmt, databug_core::Dialect::Postgres).modifies();
         let sql = format!("EXPLAIN (FORMAT JSON{}) {}", if analyze { ", ANALYZE, BUFFERS" } else { "" }, stmt);
         // EXPLAIN ANALYZE runs the statement; keep writes from sticking.
         let wrap = analyze && modifies;
-        if wrap {
-            self.client.simple_query("BEGIN").await.map_err(pg_error)?;
-        }
-        let res = self.client.simple_query(&sql).await.map_err(pg_error);
-        if wrap {
-            let _ = self.client.simple_query("ROLLBACK").await;
-        }
+        let msgs = self.run_explain_query(&sql, wrap).await?;
         let mut raw = String::new();
-        for m in res? {
+        for m in msgs {
             if let SimpleQueryMessage::Row(r) = m {
                 raw.push_str(r.get(0).unwrap_or(""));
             }
@@ -272,6 +270,88 @@ impl PgConn {
         let root = plan::from_pg_json(&raw);
         let pretty = serde_json::from_str::<serde_json::Value>(&raw).ok().and_then(|v| serde_json::to_string_pretty(&v).ok()).unwrap_or(raw);
         Ok(Plan { root, raw: pretty, format: "json" })
+    }
+}
+
+const EXPLAIN_SAVEPOINT: &str = "databug_explain";
+
+enum SavepointProbe {
+    InTransaction,
+    NoActiveTransaction,
+}
+
+#[async_trait]
+trait PgExplainRunner: Send {
+    type Output;
+
+    async fn probe_savepoint(&mut self, sql: &str) -> anyhow::Result<SavepointProbe>;
+    async fn exec_control(&mut self, sql: &str) -> anyhow::Result<()>;
+    async fn exec_explain(&mut self, sql: &str) -> anyhow::Result<Self::Output>;
+}
+
+pub(crate) fn supports_savepoint_probe(kind: DbKind) -> bool {
+    matches!(kind, DbKind::Postgres | DbKind::TimescaleDb | DbKind::CockroachDb)
+}
+
+async fn run_pg_explain_guarded<R: PgExplainRunner>(
+    runner: &mut R,
+    sql: &str,
+    wrap: bool,
+    use_savepoint_probe: bool,
+) -> anyhow::Result<R::Output> {
+    if !wrap {
+        return runner.exec_explain(sql).await;
+    }
+    if !use_savepoint_probe {
+        runner.exec_control("BEGIN").await?;
+        let res = runner.exec_explain(sql).await;
+        let _ = runner.exec_control("ROLLBACK").await;
+        return res;
+    }
+    let savepoint_sql = format!("SAVEPOINT {EXPLAIN_SAVEPOINT}");
+    match runner.probe_savepoint(&savepoint_sql).await? {
+        SavepointProbe::InTransaction => {
+            let res = runner.exec_explain(sql).await;
+            let rollback_res = runner.exec_control(&format!("ROLLBACK TO SAVEPOINT {EXPLAIN_SAVEPOINT}")).await;
+            if let Err(rb_err) = rollback_res {
+                return match res {
+                    Ok(_) => Err(rb_err.context("EXPLAIN ANALYZE rollback to savepoint failed")),
+                    Err(explain_err) => Err(explain_err.context(format!("ROLLBACK TO SAVEPOINT also failed: {rb_err}"))),
+                };
+            }
+            let _ = runner.exec_control(&format!("RELEASE SAVEPOINT {EXPLAIN_SAVEPOINT}")).await;
+            res
+        }
+        SavepointProbe::NoActiveTransaction => {
+            runner.exec_control("BEGIN").await?;
+            let res = runner.exec_explain(sql).await;
+            let _ = runner.exec_control("ROLLBACK").await;
+            res
+        }
+    }
+}
+
+struct PgClientRunner<'a>(&'a Client);
+
+#[async_trait]
+impl PgExplainRunner for PgClientRunner<'_> {
+    type Output = Vec<SimpleQueryMessage>;
+
+    async fn probe_savepoint(&mut self, sql: &str) -> anyhow::Result<SavepointProbe> {
+        match self.0.simple_query(sql).await {
+            Ok(_) => Ok(SavepointProbe::InTransaction),
+            Err(e) if e.code() == Some(&tokio_postgres::error::SqlState::NO_ACTIVE_SQL_TRANSACTION) => Ok(SavepointProbe::NoActiveTransaction),
+            Err(e) => Err(pg_error(e)),
+        }
+    }
+
+    async fn exec_control(&mut self, sql: &str) -> anyhow::Result<()> {
+        self.0.simple_query(sql).await.map_err(pg_error)?;
+        Ok(())
+    }
+
+    async fn exec_explain(&mut self, sql: &str) -> anyhow::Result<Vec<SimpleQueryMessage>> {
+        self.0.simple_query(sql).await.map_err(pg_error)
     }
 }
 
@@ -371,3 +451,161 @@ pg_get_function_identity_arguments(p.oid), p.oid::regprocedure::text \
 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace \
 WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' \
 AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MockPgRunner {
+        probe: Result<SavepointProbe, String>,
+        explain_ok: bool,
+        fail_control_prefix: Option<&'static str>,
+        log: Vec<String>,
+    }
+
+    impl MockPgRunner {
+        fn new(probe: Result<SavepointProbe, String>, explain_ok: bool) -> Self {
+            Self { probe, explain_ok, fail_control_prefix: None, log: vec![] }
+        }
+    }
+
+    #[async_trait]
+    impl PgExplainRunner for MockPgRunner {
+        type Output = String;
+
+        async fn probe_savepoint(&mut self, sql: &str) -> anyhow::Result<SavepointProbe> {
+            self.log.push(sql.to_string());
+            match &self.probe {
+                Ok(SavepointProbe::InTransaction) => Ok(SavepointProbe::InTransaction),
+                Ok(SavepointProbe::NoActiveTransaction) => Ok(SavepointProbe::NoActiveTransaction),
+                Err(msg) => Err(anyhow::anyhow!("{msg}")),
+            }
+        }
+
+        async fn exec_control(&mut self, sql: &str) -> anyhow::Result<()> {
+            self.log.push(sql.to_string());
+            if self.fail_control_prefix.is_some_and(|p| sql.starts_with(p)) {
+                return Err(anyhow::anyhow!("control failed: {sql}"));
+            }
+            Ok(())
+        }
+
+        async fn exec_explain(&mut self, sql: &str) -> anyhow::Result<String> {
+            self.log.push(sql.to_string());
+            if self.explain_ok {
+                Ok("plan".into())
+            } else {
+                Err(anyhow::anyhow!("explain failed"))
+            }
+        }
+    }
+
+    #[test]
+    fn savepoint_probe_only_enabled_for_pg_engines() {
+        assert!(supports_savepoint_probe(DbKind::Postgres));
+        assert!(supports_savepoint_probe(DbKind::TimescaleDb));
+        assert!(supports_savepoint_probe(DbKind::CockroachDb));
+        assert!(!supports_savepoint_probe(DbKind::H2));
+        assert!(!supports_savepoint_probe(DbKind::QuestDb));
+    }
+
+    #[tokio::test]
+    async fn explain_outside_tx_uses_begin_and_rollback() {
+        let mut ok_runner = MockPgRunner::new(Ok(SavepointProbe::NoActiveTransaction), true);
+        let res = run_pg_explain_guarded(&mut ok_runner, "EXPLAIN ANALYZE DELETE FROM t", true, true).await;
+        assert_eq!(res.unwrap(), "plan");
+        assert_eq!(ok_runner.log, vec!["SAVEPOINT databug_explain", "BEGIN", "EXPLAIN ANALYZE DELETE FROM t", "ROLLBACK"]);
+
+        let mut err_runner = MockPgRunner::new(Ok(SavepointProbe::NoActiveTransaction), false);
+        let res = run_pg_explain_guarded(&mut err_runner, "EXPLAIN ANALYZE DELETE FROM t", true, true).await;
+        assert!(res.is_err());
+        assert_eq!(err_runner.log, vec!["SAVEPOINT databug_explain", "BEGIN", "EXPLAIN ANALYZE DELETE FROM t", "ROLLBACK"]);
+    }
+
+    #[tokio::test]
+    async fn explain_inside_tx_uses_savepoint_and_preserves_outer_tx() {
+        let mut ok_runner = MockPgRunner::new(Ok(SavepointProbe::InTransaction), true);
+        let res = run_pg_explain_guarded(&mut ok_runner, "EXPLAIN ANALYZE DELETE FROM t", true, true).await;
+        assert_eq!(res.unwrap(), "plan");
+        assert_eq!(
+            ok_runner.log,
+            vec![
+                "SAVEPOINT databug_explain",
+                "EXPLAIN ANALYZE DELETE FROM t",
+                "ROLLBACK TO SAVEPOINT databug_explain",
+                "RELEASE SAVEPOINT databug_explain",
+            ]
+        );
+
+        let mut err_runner = MockPgRunner::new(Ok(SavepointProbe::InTransaction), false);
+        let res = run_pg_explain_guarded(&mut err_runner, "EXPLAIN ANALYZE DELETE FROM t", true, true).await;
+        assert!(res.is_err());
+        assert_eq!(
+            err_runner.log,
+            vec![
+                "SAVEPOINT databug_explain",
+                "EXPLAIN ANALYZE DELETE FROM t",
+                "ROLLBACK TO SAVEPOINT databug_explain",
+                "RELEASE SAVEPOINT databug_explain",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn explain_in_aborted_tx_does_not_rollback_or_begin() {
+        let mut runner = MockPgRunner::new(Err("current transaction is aborted".into()), true);
+        let res = run_pg_explain_guarded(&mut runner, "EXPLAIN ANALYZE DELETE FROM t", true, true).await;
+        assert!(res.is_err());
+        assert_eq!(runner.log, vec!["SAVEPOINT databug_explain"]);
+    }
+
+    #[tokio::test]
+    async fn explain_without_savepoint_probe_uses_begin_and_rollback() {
+        let mut ok_runner = MockPgRunner::new(Ok(SavepointProbe::InTransaction), true);
+        let res = run_pg_explain_guarded(&mut ok_runner, "EXPLAIN ANALYZE DELETE FROM t", true, false).await;
+        assert_eq!(res.unwrap(), "plan");
+        assert_eq!(ok_runner.log, vec!["BEGIN", "EXPLAIN ANALYZE DELETE FROM t", "ROLLBACK"]);
+
+        let mut err_runner = MockPgRunner::new(Ok(SavepointProbe::InTransaction), false);
+        let res = run_pg_explain_guarded(&mut err_runner, "EXPLAIN ANALYZE DELETE FROM t", true, false).await;
+        assert!(res.is_err());
+        assert_eq!(err_runner.log, vec!["BEGIN", "EXPLAIN ANALYZE DELETE FROM t", "ROLLBACK"]);
+    }
+
+    #[tokio::test]
+    async fn explain_savepoint_rollback_failure_fails_closed() {
+        let mut ok_runner = MockPgRunner::new(Ok(SavepointProbe::InTransaction), true);
+        ok_runner.fail_control_prefix = Some("ROLLBACK TO SAVEPOINT");
+        let res = run_pg_explain_guarded(&mut ok_runner, "EXPLAIN ANALYZE DELETE FROM t", true, true).await;
+        assert!(res.is_err());
+        assert_eq!(
+            ok_runner.log,
+            vec![
+                "SAVEPOINT databug_explain",
+                "EXPLAIN ANALYZE DELETE FROM t",
+                "ROLLBACK TO SAVEPOINT databug_explain",
+            ]
+        );
+
+        let mut err_runner = MockPgRunner::new(Ok(SavepointProbe::InTransaction), false);
+        err_runner.fail_control_prefix = Some("ROLLBACK TO SAVEPOINT");
+        let res = run_pg_explain_guarded(&mut err_runner, "EXPLAIN ANALYZE DELETE FROM t", true, true).await;
+        assert!(res.is_err());
+        assert_eq!(
+            err_runner.log,
+            vec![
+                "SAVEPOINT databug_explain",
+                "EXPLAIN ANALYZE DELETE FROM t",
+                "ROLLBACK TO SAVEPOINT databug_explain",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn explain_unwrapped_runs_directly() {
+        let mut runner = MockPgRunner::new(Ok(SavepointProbe::InTransaction), true);
+        let res = run_pg_explain_guarded(&mut runner, "EXPLAIN SELECT 1", false, true).await;
+        assert_eq!(res.unwrap(), "plan");
+        assert_eq!(runner.log, vec!["EXPLAIN SELECT 1"]);
+    }
+}

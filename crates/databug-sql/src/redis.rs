@@ -333,16 +333,17 @@ fn verb(stmt: &str) -> (String, Vec<String>) {
 pub fn classify(stmt: &str) -> StatementKind {
     let (name, args) = verb(stmt);
     let sub = args.get(1).map(|a| a.to_ascii_uppercase()).unwrap_or_default();
-    // read-only subcommands of admin commands
     match (name.as_str(), sub.as_str()) {
+        // read-only subcommands of admin commands
         ("CONFIG", "GET") | ("CLIENT", "LIST" | "INFO" | "ID" | "GETNAME") | ("ACL", "WHOAMI" | "LIST" | "USERS" | "GETUSER" | "CAT") | ("MODULE", "LIST") => return StatementKind::Read,
+        // mutating subcommands of otherwise read-only commands
+        ("SLOWLOG", "RESET") | ("LATENCY", "RESET") | ("MEMORY", "PURGE") => return StatementKind::Write,
         _ => {}
     }
     match command(&name).map(|c| c.access) {
         Some(Access::Read) => StatementKind::Read,
         Some(Access::Write) => StatementKind::Write,
         Some(Access::Admin) => StatementKind::Ddl,
-        None if name.is_empty() => StatementKind::Other,
         None => StatementKind::Other,
     }
 }
@@ -419,6 +420,18 @@ mod tests {
         assert_eq!(classify("FLUSHALL"), StatementKind::Ddl);
         assert_eq!(classify("CONFIG GET maxmemory"), StatementKind::Read);
         assert_eq!(classify("CONFIG SET maxmemory 1mb"), StatementKind::Ddl);
+        assert_eq!(classify("SLOWLOG GET 10"), StatementKind::Read);
+        assert_eq!(classify("SLOWLOG LEN"), StatementKind::Read);
+        assert_eq!(classify("SLOWLOG RESET"), StatementKind::Write);
+        assert_eq!(classify("slowlog reset"), StatementKind::Write);
+        assert_eq!(classify("LATENCY LATEST"), StatementKind::Read);
+        assert_eq!(classify("LATENCY DOCTOR"), StatementKind::Read);
+        assert_eq!(classify("LATENCY RESET"), StatementKind::Write);
+        assert_eq!(classify("LATENCY RESET command"), StatementKind::Write);
+        assert_eq!(classify("MEMORY USAGE k"), StatementKind::Read);
+        assert_eq!(classify("MEMORY STATS"), StatementKind::Read);
+        assert_eq!(classify("MEMORY PURGE"), StatementKind::Write);
+        assert_eq!(classify("memory purge"), StatementKind::Write);
         assert_eq!(classify("SOMEMODULE.CMD x"), StatementKind::Other);
         assert!(classify("UNKNOWN").modifies());
         assert_eq!(dangers("flushdb"), vec![Danger::Truncate]);

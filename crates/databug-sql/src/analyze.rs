@@ -245,6 +245,158 @@ impl StatementKind {
     }
 }
 
+fn is_begin_transaction(stmt: &str, toks: &[Token]) -> bool {
+    match toks.get(1).map(|t| t.text(stmt).to_ascii_uppercase()) {
+        None => true,
+        Some(w) => matches!(
+            w.as_str(),
+            ";" | "TRAN" | "TRANSACTION" | "WORK" | "DEFERRED" | "IMMEDIATE" | "EXCLUSIVE" | "ISOLATION" | "READ" | "DEFERRABLE" | "NOT" | "DISTRIBUTED"
+        ),
+    }
+}
+
+fn has_read_write_mode(stmt: &str, toks: &[Token]) -> bool {
+    toks.windows(2).any(|w| w[0].text(stmt).eq_ignore_ascii_case("READ") && w[1].text(stmt).eq_ignore_ascii_case("WRITE"))
+}
+
+/// If `toks` starts with `EXPLAIN ANALYZE` (or `EXPLAIN (ANALYZE, ...)` where
+/// `ANALYZE` is enabled), return the inner statement slice that will execute.
+fn explain_analyze_inner<'a>(stmt: &'a str, toks: &[Token]) -> Option<&'a str> {
+    if !toks.first().is_some_and(|t| t.text(stmt).eq_ignore_ascii_case("EXPLAIN")) {
+        return None;
+    }
+    let next = toks.get(1)?;
+    if next.is_punct(stmt, "(") {
+        let after = skip_parens(toks, stmt, 1);
+        if after >= toks.len() || after < 3 {
+            return None;
+        }
+        let opts = &toks[2..after - 1];
+        let mut analyze = false;
+        let mut start = 0;
+        let mut depth = 0i32;
+        for i in 0..=opts.len() {
+            let is_comma = i == opts.len() || (depth == 0 && opts[i].is_punct(stmt, ","));
+            if !is_comma {
+                match opts[i].text(stmt) {
+                    "(" => depth += 1,
+                    ")" => depth -= 1,
+                    _ => {}
+                }
+                continue;
+            }
+            if start < i {
+                let opt = &opts[start..i];
+                let name = opt[0].text(stmt);
+                if name.eq_ignore_ascii_case("ANALYZE") || name.eq_ignore_ascii_case("ANALYSE") {
+                    analyze = match opt.get(1) {
+                        None => true,
+                        Some(val) => {
+                            let v = val.text(stmt).trim_matches('\'');
+                            !(v.eq_ignore_ascii_case("FALSE") || v.eq_ignore_ascii_case("OFF") || v == "0")
+                        }
+                    };
+                }
+            }
+            start = i + 1;
+        }
+        return analyze.then(|| &stmt[toks[after].start..]);
+    }
+
+    let mut analyze = false;
+    let mut i = 1;
+    while i < toks.len() {
+        let u = toks[i].text(stmt).to_ascii_uppercase();
+        match u.as_str() {
+            "ANALYZE" | "ANALYSE" => {
+                analyze = true;
+                i += 1;
+            }
+            "VERBOSE" | "COSTS" | "BUFFERS" | "TIMING" | "SUMMARY" | "SETTINGS" | "EXTENDED" | "PARTITIONS" => {
+                i += 1;
+            }
+            "FORMAT" => {
+                i += 1;
+                if toks.get(i).is_some_and(|t| t.text(stmt) == "=") {
+                    i += 1;
+                }
+                if i < toks.len() {
+                    i += 1;
+                }
+            }
+            "QUERY" if toks.get(i + 1).is_some_and(|t| t.text(stmt).eq_ignore_ascii_case("PLAN")) => {
+                i += 2;
+            }
+            _ => break,
+        }
+    }
+    (analyze && i < toks.len()).then(|| &stmt[toks[i].start..])
+}
+
+fn has_top_level_into(stmt: &str, toks: &[Token]) -> bool {
+    let mut depth = 0i32;
+    for t in toks {
+        match t.text(stmt) {
+            "(" => depth += 1,
+            ")" => depth -= 1,
+            _ if depth == 0 && t.is_kw(stmt, "INTO") => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+fn has_mysql_into_file(stmt: &str, toks: &[Token]) -> bool {
+    toks.windows(2).any(|w| {
+        w[0].is_kw(stmt, "INTO")
+            && (w[1].text(stmt).eq_ignore_ascii_case("OUTFILE") || w[1].text(stmt).eq_ignore_ascii_case("DUMPFILE"))
+    })
+}
+
+fn classify_pragma(stmt: &str, toks: &[Token]) -> StatementKind {
+    let Some(first) = toks.get(1) else {
+        return StatementKind::Other;
+    };
+    let (name_tok, next_idx) = if toks.get(2).is_some_and(|t| t.is_punct(stmt, ".")) {
+        match toks.get(3) {
+            Some(n) => (n, 4),
+            None => return StatementKind::Other,
+        }
+    } else {
+        (first, 2)
+    };
+    let name = unquote(name_tok.text(stmt)).to_ascii_lowercase();
+    match toks.get(next_idx) {
+        Some(t) if t.kind == TokKind::Operator && t.text(stmt) == "=" => StatementKind::Other,
+        Some(t) if t.is_punct(stmt, "(") => {
+            const READ_ONLY_ARG_PRAGMAS: &[&str] = &[
+                "table_info",
+                "table_xinfo",
+                "table_list",
+                "index_list",
+                "index_info",
+                "index_xinfo",
+                "foreign_key_list",
+                "foreign_key_check",
+                "integrity_check",
+                "quick_check",
+            ];
+            if READ_ONLY_ARG_PRAGMAS.contains(&name.as_str()) {
+                StatementKind::Read
+            } else {
+                StatementKind::Other
+            }
+        }
+        _ => {
+            if matches!(name.as_str(), "wal_checkpoint" | "incremental_vacuum" | "optimize") {
+                StatementKind::Other
+            } else {
+                StatementKind::Read
+            }
+        }
+    }
+}
+
 pub fn classify(stmt: &str, dialect: Dialect) -> StatementKind {
     if dialect == Dialect::Mongo {
         return crate::mongo::classify(stmt);
@@ -260,16 +412,38 @@ pub fn classify(stmt: &str, dialect: Dialect) -> StatementKind {
             let writes = toks.iter().any(|t| {
                 t.kind == TokKind::Keyword && ["INSERT", "UPDATE", "DELETE", "MERGE"].iter().any(|k| t.text(stmt).eq_ignore_ascii_case(k))
             });
-            let into = w == "SELECT" && toks.iter().any(|t| t.is_kw(stmt, "INTO")) && dialect == Dialect::MsSql;
+            let into = matches!(w.as_str(), "SELECT" | "WITH")
+                && match dialect {
+                    Dialect::MsSql | Dialect::Postgres => has_top_level_into(stmt, &toks),
+                    Dialect::MySql => has_mysql_into_file(stmt, &toks),
+                    _ => false,
+                };
             if writes || into {
                 StatementKind::Write
             } else {
                 StatementKind::Read
             }
         }
-        "SHOW" | "EXPLAIN" | "DESCRIBE" | "DESC" => StatementKind::Read,
+        "EXPLAIN" => match explain_analyze_inner(stmt, &toks) {
+            Some(inner) => classify(inner, dialect),
+            None => StatementKind::Read,
+        },
+        "SHOW" | "DESCRIBE" | "DESC" => StatementKind::Read,
         // T-SQL variables: declaring, assigning and printing them changes nothing
-        "DECLARE" | "PRINT" if dialect == Dialect::MsSql => StatementKind::Read,
+        "DECLARE" if dialect == Dialect::MsSql => {
+            let writes = toks.iter().any(|t| {
+                t.kind == TokKind::Keyword
+                    && ["INSERT", "UPDATE", "DELETE", "MERGE", "DROP", "TRUNCATE", "CREATE", "ALTER", "EXEC", "EXECUTE", "BEGIN"]
+                        .iter()
+                        .any(|k| t.text(stmt).eq_ignore_ascii_case(k))
+            });
+            if writes {
+                StatementKind::Other
+            } else {
+                StatementKind::Read
+            }
+        }
+        "PRINT" if dialect == Dialect::MsSql => StatementKind::Read,
         "SET" if dialect == Dialect::MsSql && toks.get(1).map(|t| t.kind == TokKind::Param).unwrap_or(false) => {
             let writes = toks.iter().any(|t| t.kind == TokKind::Keyword && ["INSERT", "UPDATE", "DELETE", "MERGE"].iter().any(|k| t.text(stmt).eq_ignore_ascii_case(k)));
             if writes {
@@ -278,30 +452,37 @@ pub fn classify(stmt: &str, dialect: Dialect) -> StatementKind {
                 StatementKind::Read
             }
         }
-        "PRAGMA" => {
-            if stmt.contains('=') {
-                StatementKind::Other
-            } else {
-                StatementKind::Read
-            }
-        }
+        "PRAGMA" => classify_pragma(stmt, &toks),
         "INSERT" | "UPDATE" | "DELETE" | "MERGE" | "REPLACE" | "UPSERT" | "COPY" | "CALL" | "EXEC" | "EXECUTE" => StatementKind::Write,
         "CREATE" | "ALTER" | "DROP" | "TRUNCATE" | "GRANT" | "REVOKE" | "RENAME" | "COMMENT" => StatementKind::Ddl,
         // `BEGIN … END` blocks (PL/SQL, T-SQL `BEGIN TRY`) aren't transactions
-        "BEGIN" => match toks.get(1).map(|t| t.text(stmt).to_ascii_uppercase()) {
-            None => StatementKind::Transaction,
-            Some(w) if matches!(w.as_str(), ";" | "TRAN" | "TRANSACTION" | "WORK" | "DEFERRED" | "IMMEDIATE" | "EXCLUSIVE" | "ISOLATION" | "READ" | "DEFERRABLE" | "NOT" | "DISTRIBUTED") => StatementKind::Transaction,
-            Some(_) => StatementKind::Other,
-        },
-        "COMMIT" | "ROLLBACK" | "START" | "SAVEPOINT" | "RELEASE" | "END" => StatementKind::Transaction,
+        "BEGIN" => {
+            if is_begin_transaction(stmt, &toks) {
+                if has_read_write_mode(stmt, &toks) {
+                    StatementKind::Write
+                } else {
+                    StatementKind::Transaction
+                }
+            } else {
+                StatementKind::Other
+            }
+        }
+        "START" => {
+            if has_read_write_mode(stmt, &toks) {
+                StatementKind::Write
+            } else {
+                StatementKind::Transaction
+            }
+        }
+        "COMMIT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE" | "END" => StatementKind::Transaction,
         _ => StatementKind::Other,
     }
 }
 
 /// Whether running `stmt` may add, change or remove something the explorer
 /// shows, so the schema should be reloaded afterwards: DDL, `SELECT … INTO`
-/// (SQL Server), procedures that rename or create objects, and on Redis and
-/// MongoDB any write (it can create or remove a key or collection).
+/// (SQL Server / PostgreSQL), procedures that rename or create objects, and on
+/// Redis and MongoDB any write (it can create or remove a key or collection).
 pub fn changes_schema(stmt: &str, dialect: Dialect) -> bool {
     let kind = classify(stmt, dialect);
     match dialect {
@@ -310,10 +491,12 @@ pub fn changes_schema(stmt: &str, dialect: Dialect) -> bool {
             StatementKind::Ddl => true,
             StatementKind::Write => {
                 let toks = significant(&tokenize(stmt, dialect));
-                let first = toks.first().map(|t| t.text(stmt).to_ascii_uppercase()).unwrap_or_default();
+                let inner = explain_analyze_inner(stmt, &toks).unwrap_or(stmt);
+                let inner_toks = if inner.len() == stmt.len() { toks } else { significant(&tokenize(inner, dialect)) };
+                let first = inner_toks.first().map(|t| t.text(inner).to_ascii_uppercase()).unwrap_or_default();
                 match first.as_str() {
                     // SELECT … INTO creates a table
-                    "SELECT" | "WITH" => toks.iter().any(|t| t.is_kw(stmt, "INTO")),
+                    "SELECT" | "WITH" => matches!(dialect, Dialect::MsSql | Dialect::Postgres) && has_top_level_into(inner, &inner_toks),
                     // stored procedures may create, rename or drop objects
                     // (sp_rename, sp_addextendedproperty, a migration procedure…)
                     "EXEC" | "EXECUTE" | "CALL" => true,
@@ -346,21 +529,33 @@ impl Danger {
     }
 }
 
-pub fn dangers(stmt: &str, dialect: Dialect) -> Vec<Danger> {
-    if dialect == Dialect::Mongo {
-        return crate::mongo::dangers(stmt);
+fn unquote_sql_string(s: &str) -> Option<String> {
+    if let Some(after_dollar) = s.strip_prefix('$') {
+        let end = after_dollar.find('$')?;
+        let tag_len = end + 2;
+        let tag = &s[..tag_len];
+        let rest = &s[tag_len..];
+        let body = rest.strip_suffix(tag).unwrap_or(rest);
+        return Some(body.to_string());
     }
-    if dialect == Dialect::Redis {
-        return crate::redis::dangers(stmt);
-    }
-    let toks = significant(&tokenize(stmt, dialect));
-    let mut out = Vec::new();
+    let body = if let Some(r) = s.strip_prefix('\'') {
+        r
+    } else if s.len() >= 2 && matches!(s.as_bytes()[0], b'E' | b'e' | b'N' | b'n') && s.as_bytes()[1] == b'\'' {
+        &s[2..]
+    } else {
+        return None;
+    };
+    let body = body.strip_suffix('\'').unwrap_or(body);
+    Some(body.replace("''", "'"))
+}
+
+fn single_statement_dangers(stmt: &str, toks: &[Token], out: &mut Vec<Danger>) {
     let first = toks.iter().find(|t| t.kind == TokKind::Keyword).map(|t| t.text(stmt).to_ascii_uppercase());
     // find the main verb (skipping a leading CTE)
-    let mut depth = 0;
+    let mut depth = 0i32;
     let mut verb: Option<String> = None;
     let mut has_where = false;
-    for t in &toks {
+    for t in toks {
         let s = t.text(stmt);
         if s == "(" {
             depth += 1;
@@ -384,6 +579,120 @@ pub fn dangers(stmt: &str, dialect: Dialect) -> Vec<Danger> {
         Some("DROP") => out.push(Danger::Drop),
         Some("TRUNCATE") => out.push(Danger::Truncate),
         _ => {}
+    }
+}
+
+fn scan_block_clause(src: &str, slice: &[Token], dialect: Dialect, depth: u8, out: &mut Vec<Danger>) {
+    let mut paren_depth = 0i32;
+    let mut case_depth = 0i32;
+    let mut stmt_start = 0;
+    for (idx, t) in slice.iter().enumerate() {
+        let s = t.text(src);
+        if s == "(" {
+            paren_depth += 1;
+        } else if s == ")" {
+            paren_depth -= 1;
+        } else if paren_depth == 0 {
+            if t.is_kw(src, "CASE") {
+                case_depth += 1;
+            } else if t.is_kw(src, "END") && case_depth > 0 {
+                case_depth -= 1;
+            } else if case_depth == 0
+                && ["BEGIN", "TRY", "CATCH", "ATOMIC", "THEN", "ELSE", "LOOP"]
+                    .iter()
+                    .any(|kw| s.eq_ignore_ascii_case(kw))
+            {
+                stmt_start = idx + 1;
+            }
+        }
+    }
+    let sub = &slice[stmt_start..];
+    let Some(first) = sub.first() else { return };
+    let head = first.text(src);
+    if head.eq_ignore_ascii_case("EXPLAIN") || head.eq_ignore_ascii_case("DO") {
+        let end = sub.last().map(|t| t.end).unwrap_or(first.end);
+        dangers_inner(&src[first.start..end], dialect, depth + 1, out);
+    } else if (head.eq_ignore_ascii_case("EXECUTE") || head.eq_ignore_ascii_case("EXEC"))
+        && sub.get(1).is_some_and(|t| t.kind == TokKind::String)
+    {
+        if let Some(body) = unquote_sql_string(sub[1].text(src)) {
+            scan_block_dangers(&body, dialect, depth + 1, out);
+        }
+    } else {
+        single_statement_dangers(src, sub, out);
+    }
+}
+
+fn scan_block_dangers(src: &str, dialect: Dialect, depth: u8, out: &mut Vec<Danger>) {
+    if depth > 4 {
+        return;
+    }
+    let toks = significant(&tokenize(src, dialect));
+    let mut start = 0;
+    let mut paren_depth = 0i32;
+    for i in 0..=toks.len() {
+        let is_semi = i == toks.len() || (paren_depth == 0 && toks[i].is_punct(src, ";"));
+        if !is_semi {
+            match toks[i].text(src) {
+                "(" => paren_depth += 1,
+                ")" => paren_depth -= 1,
+                _ => {}
+            }
+            continue;
+        }
+        if start < i {
+            scan_block_clause(src, &toks[start..i], dialect, depth, out);
+        }
+        start = i + 1;
+    }
+}
+
+fn dangers_inner(stmt: &str, dialect: Dialect, depth: u8, out: &mut Vec<Danger>) {
+    if depth > 4 {
+        return;
+    }
+    let toks = significant(&tokenize(stmt, dialect));
+    let Some(first) = toks.first() else { return };
+    let head = first.text(stmt).to_ascii_uppercase();
+    match head.as_str() {
+        "EXPLAIN" => {
+            if let Some(inner) = explain_analyze_inner(stmt, &toks) {
+                dangers_inner(inner, dialect, depth + 1, out);
+            }
+        }
+        "DO" => {
+            for t in &toks[1..] {
+                if t.kind == TokKind::String {
+                    if let Some(body) = unquote_sql_string(t.text(stmt)) {
+                        scan_block_dangers(&body, dialect, depth + 1, out);
+                    }
+                }
+            }
+        }
+        "BEGIN" if !is_begin_transaction(stmt, &toks) => {
+            scan_block_dangers(stmt, dialect, depth + 1, out);
+        }
+        "DECLARE" if toks.iter().any(|t| t.is_kw(stmt, "BEGIN")) => {
+            scan_block_dangers(stmt, dialect, depth + 1, out);
+        }
+        _ => single_statement_dangers(stmt, &toks, out),
+    }
+}
+
+pub fn dangers(stmt: &str, dialect: Dialect) -> Vec<Danger> {
+    if dialect == Dialect::Mongo {
+        return crate::mongo::dangers(stmt);
+    }
+    if dialect == Dialect::Redis {
+        return crate::redis::dangers(stmt);
+    }
+    let mut raw = Vec::new();
+    dangers_inner(stmt, dialect, 0, &mut raw);
+    let mut out = Vec::with_capacity(raw.len());
+    for d in raw {
+        if !out.contains(&d) {
+            out.push(d);
+        }
     }
     out
 }
@@ -806,6 +1115,133 @@ mod tests {
         assert_eq!(classify("BEGIN TRANSACTION", Dialect::MsSql), StatementKind::Transaction);
         assert_eq!(classify("BEGIN\n  UPDATE t SET a = 1;\nEND", Dialect::Postgres), StatementKind::Other);
         assert_eq!(classify("BEGIN TRY SELECT 1; END TRY BEGIN CATCH END CATCH", Dialect::MsSql), StatementKind::Other);
+    }
+
+    #[test]
+    fn explain_analyze_classifies_and_flags_inner_statement() {
+        assert_eq!(classify("EXPLAIN DELETE FROM t", Dialect::Postgres), StatementKind::Read);
+        assert!(dangers("EXPLAIN DELETE FROM t", Dialect::Postgres).is_empty());
+        assert_eq!(classify("EXPLAIN (FORMAT JSON) DELETE FROM t", Dialect::Postgres), StatementKind::Read);
+        assert_eq!(classify("EXPLAIN (ANALYZE false) DELETE FROM t", Dialect::Postgres), StatementKind::Read);
+        assert_eq!(classify("EXPLAIN (ANALYZE off, FORMAT JSON) DROP TABLE t", Dialect::Postgres), StatementKind::Read);
+        assert!(dangers("EXPLAIN (ANALYZE false) DROP TABLE t", Dialect::Postgres).is_empty());
+
+        assert_eq!(classify("EXPLAIN ANALYZE SELECT 1", Dialect::Postgres), StatementKind::Read);
+        assert_eq!(classify("EXPLAIN ANALYZE DELETE FROM t", Dialect::Postgres), StatementKind::Write);
+        assert_eq!(dangers("EXPLAIN ANALYZE DELETE FROM t", Dialect::Postgres), vec![Danger::DeleteWithoutWhere]);
+        assert!(dangers("EXPLAIN ANALYZE DELETE FROM t WHERE id = 1", Dialect::Postgres).is_empty());
+        assert_eq!(classify("EXPLAIN ANALYSE UPDATE t SET a = 1", Dialect::Postgres), StatementKind::Write);
+        assert_eq!(dangers("EXPLAIN ANALYSE UPDATE t SET a = 1", Dialect::Postgres), vec![Danger::UpdateWithoutWhere]);
+        assert_eq!(classify("EXPLAIN (ANALYZE, BUFFERS) INSERT INTO t VALUES (1)", Dialect::Postgres), StatementKind::Write);
+        assert_eq!(classify("EXPLAIN (FORMAT JSON, ANALYZE true) DROP TABLE t", Dialect::Postgres), StatementKind::Ddl);
+        assert_eq!(dangers("EXPLAIN (FORMAT JSON, ANALYZE true) DROP TABLE t", Dialect::Postgres), vec![Danger::Drop]);
+        assert_eq!(classify("EXPLAIN ANALYZE TRUNCATE TABLE t", Dialect::Postgres), StatementKind::Ddl);
+        assert_eq!(dangers("EXPLAIN ANALYZE TRUNCATE TABLE t", Dialect::Postgres), vec![Danger::Truncate]);
+        assert_eq!(classify("EXPLAIN VERBOSE ANALYZE DELETE FROM t", Dialect::Postgres), StatementKind::Write);
+        assert_eq!(classify("EXPLAIN ANALYZE FORMAT=TREE DELETE FROM t", Dialect::MySql), StatementKind::Write);
+        assert_eq!(dangers("EXPLAIN ANALYZE FORMAT=TREE DELETE FROM t", Dialect::MySql), vec![Danger::DeleteWithoutWhere]);
+        assert!(changes_schema("EXPLAIN ANALYZE DROP TABLE t", Dialect::Postgres));
+    }
+
+    #[test]
+    fn select_into_classification() {
+        assert_eq!(classify("SELECT * INTO backup_t FROM t", Dialect::Postgres), StatementKind::Write);
+        assert_eq!(classify("SELECT * INTO TEMP TABLE tmp FROM t", Dialect::Postgres), StatementKind::Write);
+        assert_eq!(classify("WITH c AS (SELECT 1) SELECT * INTO new_t FROM c", Dialect::Postgres), StatementKind::Write);
+        assert!(changes_schema("SELECT * INTO backup_t FROM t", Dialect::Postgres));
+        assert_eq!(classify("SELECT \"into\" FROM t", Dialect::Postgres), StatementKind::Read);
+        assert_eq!(classify("SELECT 'into' FROM t", Dialect::Postgres), StatementKind::Read);
+
+        assert_eq!(classify("SELECT * FROM t INTO OUTFILE '/tmp/x.csv'", Dialect::MySql), StatementKind::Write);
+        assert_eq!(classify("SELECT * INTO OUTFILE '/tmp/x.csv' FROM t", Dialect::MySql), StatementKind::Write);
+        assert_eq!(classify("SELECT * FROM t INTO DUMPFILE '/tmp/x.bin'", Dialect::MySql), StatementKind::Write);
+        assert_eq!(classify("WITH c AS (SELECT 1) SELECT * FROM c INTO OUTFILE '/tmp/x'", Dialect::MySql), StatementKind::Write);
+        assert!(!changes_schema("SELECT * FROM t INTO OUTFILE '/tmp/x.csv'", Dialect::MySql));
+        assert_eq!(classify("SELECT a INTO @myvar FROM t", Dialect::MySql), StatementKind::Read);
+    }
+
+    #[test]
+    fn sqlite_pragma_classification() {
+        for ro in [
+            "PRAGMA database_list",
+            "PRAGMA journal_mode",
+            "PRAGMA foreign_keys",
+            "PRAGMA table_info(users)",
+            "PRAGMA main.table_info(\"users\")",
+            "PRAGMA table_xinfo('users')",
+            "PRAGMA table_list(users)",
+            "PRAGMA index_list(users)",
+            "PRAGMA index_info(idx_users)",
+            "PRAGMA index_xinfo(idx_users)",
+            "PRAGMA foreign_key_list(orders)",
+            "PRAGMA foreign_key_check(orders)",
+            "PRAGMA integrity_check(10)",
+            "PRAGMA quick_check(10)",
+            "PRAGMA table_info(users) -- a=b",
+        ] {
+            assert_eq!(classify(ro, Dialect::Sqlite), StatementKind::Read, "{ro}");
+        }
+        for rw in [
+            "PRAGMA journal_mode = WAL",
+            "PRAGMA journal_mode(WAL)",
+            "PRAGMA foreign_keys(ON)",
+            "PRAGMA user_version(42)",
+            "PRAGMA main.user_version(42)",
+            "PRAGMA writable_schema(ON)",
+            "PRAGMA wal_checkpoint(TRUNCATE)",
+            "PRAGMA wal_checkpoint",
+            "PRAGMA incremental_vacuum",
+            "PRAGMA optimize",
+        ] {
+            assert!(classify(rw, Dialect::Sqlite).modifies(), "{rw}");
+        }
+    }
+
+    #[test]
+    fn block_dangers_in_do_and_begin_end() {
+        assert_eq!(dangers("DO $$ BEGIN DROP TABLE users; END $$", Dialect::Postgres), vec![Danger::Drop]);
+        assert_eq!(dangers("DO $tag$ BEGIN TRUNCATE TABLE orders; END $tag$", Dialect::Postgres), vec![Danger::Truncate]);
+        assert_eq!(dangers("DO $fn$ BEGIN DELETE FROM orders; END $fn$", Dialect::Postgres), vec![Danger::DeleteWithoutWhere]);
+        assert!(dangers("DO $$ BEGIN DELETE FROM orders WHERE id = 1; END $$", Dialect::Postgres).is_empty());
+        assert_eq!(dangers("DO $$ BEGIN IF true THEN DROP TABLE t; END IF; END $$", Dialect::Postgres), vec![Danger::Drop]);
+        assert_eq!(dangers("DO $$ BEGIN EXECUTE 'DROP TABLE users'; END $$", Dialect::Postgres), vec![Danger::Drop]);
+        assert!(dangers("DO $$ BEGIN PERFORM 'DROP TABLE fake'; END $$", Dialect::Postgres).is_empty());
+        assert_eq!(dangers("DO 'BEGIN TRUNCATE t; END'", Dialect::Postgres), vec![Danger::Truncate]);
+
+        assert_eq!(dangers("BEGIN DROP TABLE t; TRUNCATE u; END", Dialect::Postgres), vec![Danger::Drop, Danger::Truncate]);
+        assert_eq!(dangers("BEGIN SELECT 1 FROM t WHERE id = 1; DELETE FROM u; END", Dialect::Postgres), vec![Danger::DeleteWithoutWhere]);
+        assert_eq!(dangers("BEGIN UPDATE t SET a = 1; END", Dialect::Postgres), vec![Danger::UpdateWithoutWhere]);
+        assert!(dangers("BEGIN DELETE FROM t WHERE x = CASE WHEN a THEN 1 ELSE 2 END; END", Dialect::Postgres).is_empty());
+        assert_eq!(dangers("DECLARE v NUMBER; BEGIN DROP TABLE t; END", Dialect::Postgres), vec![Danger::Drop]);
+        assert_eq!(dangers("BEGIN TRY DELETE FROM t; END TRY BEGIN CATCH SELECT 1; END CATCH", Dialect::MsSql), vec![Danger::DeleteWithoutWhere]);
+        assert!(dangers("BEGIN TRANSACTION", Dialect::Postgres).is_empty());
+    }
+
+    #[test]
+    fn begin_and_start_transaction_read_write_are_writes() {
+        for rw in [
+            "BEGIN READ WRITE",
+            "BEGIN TRANSACTION READ WRITE",
+            "BEGIN WORK READ WRITE",
+            "BEGIN ISOLATION LEVEL SERIALIZABLE, READ WRITE",
+            "BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE",
+            "START TRANSACTION READ WRITE",
+            "START TRANSACTION WITH CONSISTENT SNAPSHOT, READ WRITE",
+        ] {
+            assert_eq!(classify(rw, Dialect::Postgres), StatementKind::Write, "{rw}");
+            assert_eq!(classify(rw, Dialect::MySql), StatementKind::Write, "{rw}");
+        }
+        for tx in [
+            "BEGIN",
+            "BEGIN TRANSACTION",
+            "BEGIN READ ONLY",
+            "BEGIN ISOLATION LEVEL SERIALIZABLE, READ ONLY",
+            "START TRANSACTION",
+            "START TRANSACTION READ ONLY",
+        ] {
+            assert_eq!(classify(tx, Dialect::Postgres), StatementKind::Transaction, "{tx}");
+            assert_eq!(classify(tx, Dialect::MySql), StatementKind::Transaction, "{tx}");
+        }
     }
 
     #[test]

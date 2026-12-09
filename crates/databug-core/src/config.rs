@@ -222,6 +222,22 @@ impl DbKind {
     pub fn is_pg_wire(self) -> bool {
         matches!(self, DbKind::Postgres | DbKind::CockroachDb | DbKind::TimescaleDb | DbKind::QuestDb | DbKind::H2)
     }
+
+    /// Whether this engine's driver enforces `SslMode::VerifyCa` (custom CA
+    /// chain verification without hostname check).
+    pub fn supports_tls_verify_ca(self) -> bool {
+        self.is_pg_wire()
+            || matches!(
+                self,
+                DbKind::MySql | DbKind::ClickHouse | DbKind::CouchDb | DbKind::InfluxDb | DbKind::Redis
+            )
+    }
+
+    /// Whether this engine's driver enforces `SslMode::VerifyFull` (CA chain
+    /// and hostname verification).
+    pub fn supports_tls_verify_full(self) -> bool {
+        self.supports_tls_verify_ca() || matches!(self, DbKind::MongoDb | DbKind::MsSql)
+    }
 }
 
 /// The language spoken by a connection's console.
@@ -285,6 +301,25 @@ pub enum SslMode {
     #[default]
     Prefer,
     Require,
+    VerifyCa,
+    VerifyFull,
+}
+
+impl SslMode {
+    /// Whether TLS is mandatory (never falls back to plaintext).
+    pub fn requires_tls(self) -> bool {
+        matches!(self, SslMode::Require | SslMode::VerifyCa | SslMode::VerifyFull)
+    }
+
+    /// Whether the server certificate chain must be verified against trusted CAs.
+    pub fn verifies_ca(self) -> bool {
+        matches!(self, SslMode::VerifyCa | SslMode::VerifyFull)
+    }
+
+    /// Whether the server certificate hostname / SAN must match the target host.
+    pub fn verifies_hostname(self) -> bool {
+        matches!(self, SslMode::VerifyFull)
+    }
 }
 
 /// How DataBug signs in to an SSH server.
@@ -395,6 +430,13 @@ pub struct ConnectionConfig {
     pub uri: String,
     #[serde(default)]
     pub ssl: SslMode,
+    /// Custom CA certificate PEM file for TLS verification (`VerifyCa` / `VerifyFull`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_cert_path: Option<String>,
+    /// Runtime-only TLS SNI / hostname override (e.g. original remote host when
+    /// connecting through an SSH tunnel where `host` is rewritten to `127.0.0.1`).
+    #[serde(skip)]
+    pub tls_server_name: Option<String>,
     /// Accept self-signed server certificates (SQL Server dev boxes).
     #[serde(default)]
     pub trust_server_cert: bool,
@@ -461,6 +503,8 @@ impl ConnectionConfig {
             path: String::new(),
             uri: String::new(),
             ssl: SslMode::Prefer,
+            ca_cert_path: None,
+            tls_server_name: None,
             trust_server_cert: false,
             production: false,
             read_only: false,
@@ -475,6 +519,17 @@ impl ConnectionConfig {
             database_schemas: Default::default(),
             ssh: None,
         }
+    }
+
+    /// Hostname to use for TLS SNI and certificate hostname verification:
+    /// `tls_server_name` when set (e.g. original remote host before SSH tunnel
+    /// rewriting), otherwise `host`.
+    pub fn effective_tls_server_name(&self) -> &str {
+        self.tls_server_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| self.host.trim())
     }
 
     /// The database to connect to: the configured one, or the engine's
@@ -603,7 +658,37 @@ mod tests {
         assert!(c.org.is_empty() && !c.oracle_sid && c.odbc_driver.is_empty());
         // empty new fields stay out of the saved file
         let out = serde_json::to_string(&c).unwrap();
-        assert!(!out.contains("oracle_sid") && !out.contains("odbc_driver"));
+        assert!(!out.contains("oracle_sid") && !out.contains("odbc_driver") && !out.contains("ca_cert_path") && !out.contains("tls_server_name"));
+    }
+
+    #[test]
+    fn ssl_mode_serde_compat_and_new_variants() {
+        assert_eq!(serde_json::from_str::<SslMode>(r#""Disable""#).unwrap(), SslMode::Disable);
+        assert_eq!(serde_json::from_str::<SslMode>(r#""Prefer""#).unwrap(), SslMode::Prefer);
+        assert_eq!(serde_json::from_str::<SslMode>(r#""Require""#).unwrap(), SslMode::Require);
+        assert_eq!(serde_json::from_str::<SslMode>(r#""VerifyCa""#).unwrap(), SslMode::VerifyCa);
+        assert_eq!(serde_json::from_str::<SslMode>(r#""VerifyFull""#).unwrap(), SslMode::VerifyFull);
+        assert_eq!(serde_json::to_string(&SslMode::VerifyCa).unwrap(), r#""VerifyCa""#);
+        assert_eq!(serde_json::to_string(&SslMode::VerifyFull).unwrap(), r#""VerifyFull""#);
+
+        assert!(!SslMode::Disable.requires_tls() && !SslMode::Prefer.requires_tls());
+        assert!(SslMode::Require.requires_tls() && !SslMode::Require.verifies_ca());
+        assert!(SslMode::VerifyCa.requires_tls() && SslMode::VerifyCa.verifies_ca() && !SslMode::VerifyCa.verifies_hostname());
+        assert!(SslMode::VerifyFull.requires_tls() && SslMode::VerifyFull.verifies_ca() && SslMode::VerifyFull.verifies_hostname());
+
+        let json = r#"{"id":"2","name":"prod","kind":"Postgres","host":"db.example.com","port":5432,"ssl":"VerifyFull","ca_cert_path":"/etc/ssl/ca.pem"}"#;
+        let mut c: ConnectionConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(c.ssl, SslMode::VerifyFull);
+        assert_eq!(c.ca_cert_path.as_deref(), Some("/etc/ssl/ca.pem"));
+        assert_eq!(c.tls_server_name, None);
+        assert_eq!(c.effective_tls_server_name(), "db.example.com");
+
+        c.tls_server_name = Some("remote.example.com".into());
+        c.host = "127.0.0.1".into();
+        assert_eq!(c.effective_tls_server_name(), "remote.example.com");
+        let serialized = serde_json::to_string(&c).unwrap();
+        assert!(serialized.contains("ca_cert_path"));
+        assert!(!serialized.contains("tls_server_name"));
     }
 
     #[test]
@@ -612,6 +697,33 @@ mod tests {
         assert_eq!(Dialect::Sqlite.quote_literal("a\\b"), "'a\\b'");
         assert_eq!(Dialect::MySql.quote_literal("it's a\\b"), "'it''s a\\\\b'");
         assert_eq!(Dialect::MsSql.quote_literal("Zoë 李's"), "N'Zoë 李''s'");
+    }
+
+    #[test]
+    fn tls_verify_support_per_engine() {
+        for kind in [
+            DbKind::Postgres,
+            DbKind::TimescaleDb,
+            DbKind::CockroachDb,
+            DbKind::QuestDb,
+            DbKind::H2,
+            DbKind::MySql,
+            DbKind::ClickHouse,
+            DbKind::CouchDb,
+            DbKind::InfluxDb,
+            DbKind::Redis,
+        ] {
+            assert!(kind.supports_tls_verify_ca(), "{kind:?} should support VerifyCa");
+            assert!(kind.supports_tls_verify_full(), "{kind:?} should support VerifyFull");
+        }
+        for kind in [DbKind::MongoDb, DbKind::MsSql] {
+            assert!(!kind.supports_tls_verify_ca(), "{kind:?} must not offer VerifyCa");
+            assert!(kind.supports_tls_verify_full(), "{kind:?} should support VerifyFull");
+        }
+        for kind in [DbKind::Oracle, DbKind::Db2, DbKind::Spark, DbKind::Cassandra, DbKind::Sqlite, DbKind::DuckDb] {
+            assert!(!kind.supports_tls_verify_ca(), "{kind:?} must not offer VerifyCa");
+            assert!(!kind.supports_tls_verify_full(), "{kind:?} must not offer VerifyFull");
+        }
     }
 
     #[test]

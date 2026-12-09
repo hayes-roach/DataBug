@@ -112,6 +112,33 @@ fn send_docs(docs: &[Document], limit: usize, sink: &Sink) {
     }
 }
 
+fn build_tls_options(cfg: &ConnectionConfig) -> anyhow::Result<Option<mongodb::options::Tls>> {
+    if cfg.ssl == SslMode::VerifyCa {
+        anyhow::bail!("MongoDB does not support Verify CA mode; use Verify Full or Require");
+    }
+    if !cfg.ssl.requires_tls() {
+        return Ok(None);
+    }
+    let mut tls = mongodb::options::TlsOptions::default();
+    if cfg.ssl == SslMode::VerifyFull {
+        if let Some(ca_path) = cfg.ca_cert_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let _ = crate::tls::load_ca_certs(ca_path)?;
+            tls.ca_file_path = Some(std::path::PathBuf::from(ca_path));
+        }
+    }
+    Ok(Some(mongodb::options::Tls::Enabled(tls)))
+}
+
+fn apply_tls_options(opts: &mut ClientOptions, cfg: &ConnectionConfig) -> anyhow::Result<()> {
+    if cfg.ssl == SslMode::VerifyCa {
+        anyhow::bail!("MongoDB does not support Verify CA mode; use Verify Full or Require");
+    }
+    if cfg.ssl == SslMode::VerifyFull || opts.tls.is_none() {
+        opts.tls = build_tls_options(cfg)?;
+    }
+    Ok(())
+}
+
 impl MongoConn {
     pub async fn connect(cfg: &ConnectionConfig, password: &str) -> anyhow::Result<Self> {
         let uri = if !cfg.uri.trim().is_empty() {
@@ -131,9 +158,7 @@ impl MongoConn {
             }
             opts.credential = Some(cred);
         }
-        if cfg.ssl == SslMode::Require && opts.tls.is_none() {
-            opts.tls = Some(mongodb::options::Tls::Enabled(mongodb::options::TlsOptions::default()));
-        }
+        apply_tls_options(&mut opts, cfg)?;
         opts.server_selection_timeout = Some(std::time::Duration::from_secs(10));
         let default_db = opts.default_database.clone();
         let client = Client::with_options(opts)?;
@@ -410,5 +435,59 @@ impl DbConnection for MongoConn {
             None => plan::from_generic_json(&raw),
         };
         Ok(Plan { root, raw, format: "json" })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use databug_core::DbKind;
+
+    #[test]
+    fn mongo_tls_options_preserve_require_verification_and_reject_verify_ca() {
+        let mut cfg = ConnectionConfig::new(DbKind::MongoDb);
+        cfg.ssl = SslMode::Disable;
+        assert!(build_tls_options(&cfg).unwrap().is_none());
+
+        cfg.ssl = SslMode::Require;
+        match build_tls_options(&cfg).unwrap() {
+            Some(mongodb::options::Tls::Enabled(tls)) => {
+                assert_ne!(tls.allow_invalid_certificates, Some(true));
+                assert!(tls.ca_file_path.is_none());
+            }
+            other => panic!("expected Tls::Enabled for Require, got {other:?}"),
+        }
+
+        cfg.ssl = SslMode::VerifyCa;
+        assert!(build_tls_options(&cfg).is_err());
+
+        cfg.ssl = SslMode::VerifyFull;
+        match build_tls_options(&cfg).unwrap() {
+            Some(mongodb::options::Tls::Enabled(tls)) => {
+                assert_ne!(tls.allow_invalid_certificates, Some(true));
+                assert!(tls.ca_file_path.is_none());
+            }
+            other => panic!("expected Tls::Enabled for VerifyFull, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn verify_full_overrides_uri_tls_downgrades() {
+        let mut cfg = ConnectionConfig::new(DbKind::MongoDb);
+        cfg.ssl = SslMode::VerifyFull;
+
+        for uri in [
+            "mongodb://db.example.com:27017/?tls=false",
+            "mongodb://db.example.com:27017/?tls=true&tlsAllowInvalidCertificates=true",
+        ] {
+            let mut opts = ClientOptions::parse(uri).await.unwrap();
+            apply_tls_options(&mut opts, &cfg).unwrap();
+            match opts.tls {
+                Some(mongodb::options::Tls::Enabled(tls)) => {
+                    assert_ne!(tls.allow_invalid_certificates, Some(true), "URI {uri} must not weaken VerifyFull");
+                }
+                other => panic!("expected Tls::Enabled for VerifyFull with URI {uri}, got {other:?}"),
+            }
+        }
     }
 }

@@ -133,10 +133,11 @@ fn session_id() -> String {
 
 impl ClickHouseConn {
     pub async fn connect(cfg: &ConnectionConfig, password: &str) -> anyhow::Result<Self> {
-        let http = crate::http::client()?;
+        let http = crate::http::client(cfg)?;
+        let base = crate::http::negotiate_base_url(&http, cfg).await;
         let mut conn = ClickHouseConn {
             http,
-            base: crate::http::base_url(cfg),
+            base,
             user: if cfg.user.trim().is_empty() { "default".into() } else { cfg.user.trim().to_string() },
             secret: password.to_string(),
             database: cfg.database.trim().to_string(),

@@ -189,19 +189,28 @@ impl MsConn {
         if !cfg.database.is_empty() {
             config.database(&cfg.database);
         }
+        if cfg.ssl == SslMode::VerifyCa {
+            anyhow::bail!("SQL Server does not support Verify CA mode; use Verify Full or Require");
+        }
         config.encryption(match cfg.ssl {
             SslMode::Disable => EncryptionLevel::NotSupported,
             SslMode::Prefer => EncryptionLevel::Off,
-            SslMode::Require => EncryptionLevel::Required,
+            SslMode::Require | SslMode::VerifyCa | SslMode::VerifyFull => EncryptionLevel::Required,
         });
-        if cfg.trust_server_cert {
+        if cfg.trust_server_cert && !cfg.ssl.verifies_ca() {
             config.trust_cert();
+        } else if let Some(ca_path) = cfg.ca_cert_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            config.trust_cert_ca(ca_path);
+        }
+        if let Some(sni) = cfg.tls_server_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            config.hostname_in_certificate(sni);
         }
         let client = match Self::open(config.clone()).await {
             // Azure SQL may redirect to another node.
             Err(tiberius::error::Error::Routing { host, port }) => {
                 config.host(&host);
                 config.port(port);
+                config.hostname_in_certificate(&host);
                 Self::open(config).await.map_err(ms_error)?
             }
             other => other.map_err(ms_error)?,

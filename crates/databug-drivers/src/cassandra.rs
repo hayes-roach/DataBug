@@ -3,7 +3,7 @@
 
 use crate::{Batcher, Canceller, DbConnection, ExecOptions, Sink, SourceRef};
 use async_trait::async_trait;
-use databug_core::{Capabilities, Catalog, ColumnInfo, ColumnMeta, ConnectionConfig, DbObject, Dialect, IndexInfo, ObjectKind, Plan, QueryEvent, SchemaInfo, SslMode, TableInfo};
+use databug_core::{Capabilities, Catalog, ColumnInfo, ColumnMeta, ConnectionConfig, DbObject, Dialect, IndexInfo, ObjectKind, Plan, QueryEvent, SchemaInfo, TableInfo};
 use futures_util::StreamExt;
 use scylla::client::session::Session;
 use scylla::client::session_builder::SessionBuilder;
@@ -53,10 +53,10 @@ impl CassConn {
         // A node listens for either TLS or plain text, and trying one after the
         // other would sign in twice, so only `Require` turns TLS on. Like the
         // Postgres driver it encrypts but accepts self-signed certificates.
-        if cfg.ssl == SslMode::Require {
+        if cfg.ssl.requires_tls() {
             #[cfg(feature = "cassandra-tls")]
             {
-                b = b.tls_context(Some(Arc::new(crate::tls::no_verify_config())));
+                b = b.tls_context(Some(Arc::new(crate::tls::client_config(cfg.ssl, cfg.ca_cert_path.as_deref())?)));
             }
             #[cfg(not(feature = "cassandra-tls"))]
             anyhow::bail!("This build has no TLS for Cassandra; build with the `cassandra-tls` feature, or turn SSL / TLS off");

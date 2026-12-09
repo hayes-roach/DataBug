@@ -50,6 +50,12 @@ fn friendly(e: redis::RedisError) -> anyhow::Error {
     }
 }
 
+fn tls_server_name(cfg: &ConnectionConfig, fallback_host: &str) -> anyhow::Result<rustls::pki_types::ServerName<'static>> {
+    let sni = cfg.effective_tls_server_name();
+    let sni = if sni.is_empty() { fallback_host } else { sni }.to_string();
+    rustls::pki_types::ServerName::try_from(sni.clone()).map_err(|_| anyhow::anyhow!("{sni} isn't a valid host name for TLS"))
+}
+
 impl RedisConn {
     pub async fn connect(cfg: &ConnectionConfig, password: &str) -> anyhow::Result<Self> {
         let host = cfg.host.trim();
@@ -63,17 +69,40 @@ impl RedisConn {
         if !password.is_empty() {
             info = info.set_password(password);
         }
-        let tcp = tokio::time::timeout(Duration::from_secs(15), tokio::net::TcpStream::connect((host.as_str(), port)))
-            .await
-            .map_err(|_| anyhow::anyhow!("Timed out connecting to {host}:{port}"))??;
-        tcp.set_nodelay(true)?;
-        let conn = if cfg.ssl == SslMode::Require {
-            let tls = tokio_rustls::TlsConnector::from(std::sync::Arc::new(crate::tls::no_verify_config()));
-            let name = rustls::pki_types::ServerName::try_from(host.clone()).map_err(|_| anyhow::anyhow!("{host} isn't a valid host name for TLS"))?;
-            let stream = tls.connect(name, tcp).await?;
-            handshake(&info, stream).await?
+        let tls_cfg = if cfg.ssl != SslMode::Disable {
+            Some(std::sync::Arc::new(crate::tls::client_config(cfg.ssl, cfg.ca_cert_path.as_deref())?))
         } else {
-            handshake(&info, tcp).await?
+            None
+        };
+        let connect_tcp = || async {
+            let tcp = tokio::time::timeout(Duration::from_secs(15), tokio::net::TcpStream::connect((host.as_str(), port)))
+                .await
+                .map_err(|_| anyhow::anyhow!("Timed out connecting to {host}:{port}"))??;
+            tcp.set_nodelay(true)?;
+            Ok::<_, anyhow::Error>(tcp)
+        };
+        let tcp = connect_tcp().await?;
+        let conn = match cfg.ssl {
+            SslMode::Disable => handshake(&info, tcp).await?,
+            SslMode::Prefer => {
+                let tls = tokio_rustls::TlsConnector::from(tls_cfg.expect("tls config for Prefer"));
+                let name = tls_server_name(cfg, &host)?;
+                match tokio::time::timeout(Duration::from_secs(10), tls.connect(name, tcp)).await {
+                    Ok(Ok(stream)) => handshake(&info, stream).await?,
+                    Ok(Err(_)) | Err(_) => {
+                        let tcp = connect_tcp().await?;
+                        handshake(&info, tcp).await?
+                    }
+                }
+            }
+            SslMode::Require | SslMode::VerifyCa | SslMode::VerifyFull => {
+                let tls = tokio_rustls::TlsConnector::from(tls_cfg.expect("tls config for required TLS"));
+                let name = tls_server_name(cfg, &host)?;
+                let stream = tokio::time::timeout(Duration::from_secs(15), tls.connect(name, tcp))
+                    .await
+                    .map_err(|_| anyhow::anyhow!("Timed out during TLS handshake with {host}:{port}"))??;
+                handshake(&info, stream).await?
+            }
         };
         let mut c = RedisConn { conn, db };
         // the handshake signs in and selects the database; PING proves it
@@ -424,5 +453,14 @@ mod tests {
         assert_eq!(human_ttl(5_000), "expires in 5s");
         assert_eq!(human_ttl(3_700_000), "expires in 1h 1m");
         assert_eq!(human_ttl(90_000_000), "expires in 1d 1h");
+    }
+
+    #[test]
+    fn tls_sni_preserved_across_tunnel() {
+        let mut cfg = ConnectionConfig::new(databug_core::DbKind::Redis);
+        cfg.host = "redis.prod.example.com".into();
+        let tunneled = crate::tunneled_config(&cfg, 63790);
+        let name = tls_server_name(&tunneled, &tunneled.host).unwrap();
+        assert_eq!(name.to_str(), "redis.prod.example.com");
     }
 }

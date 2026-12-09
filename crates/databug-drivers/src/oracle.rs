@@ -5,7 +5,7 @@
 use crate::infoschema::{group_foreign_keys, group_indexes};
 use crate::{build_catalog, cell, collect, plan_text_rows, scalar, tx_command, Batcher, Canceller, DbConnection, ExecOptions, Extras, Sink, SourceRef, TxCommand};
 use async_trait::async_trait;
-use databug_core::{Capabilities, Catalog, ColumnMeta, ConnectionConfig, DbObject, Dialect, ObjectKind, Plan, QueryEvent, SslMode};
+use databug_core::{Capabilities, Catalog, ColumnMeta, ConnectionConfig, DbObject, Dialect, ObjectKind, Plan, QueryEvent};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -23,7 +23,7 @@ pub(crate) fn connect_string(cfg: &ConnectionConfig) -> String {
     if !cfg.uri.trim().is_empty() {
         return cfg.uri.trim().to_string();
     }
-    let protocol = if cfg.ssl == SslMode::Require { "TCPS" } else { "TCP" };
+    let protocol = if cfg.ssl.requires_tls() { "TCPS" } else { "TCP" };
     let target = if cfg.oracle_sid { format!("(SID={})", cfg.database.trim()) } else { format!("(SERVICE_NAME={})", cfg.database.trim()) };
     format!("(DESCRIPTION=(ADDRESS=(PROTOCOL={protocol})(HOST={})(PORT={}))(CONNECT_DATA={target}))", cfg.host.trim(), cfg.port)
 }
@@ -258,7 +258,7 @@ UNION ALL SELECT OWNER, SYNONYM_NAME, 'SYNONYM', TABLE_OWNER || '.' || TABLE_NAM
 #[cfg(test)]
 mod tests {
     use super::*;
-    use databug_core::DbKind;
+    use databug_core::{DbKind, SslMode};
 
     #[test]
     fn descriptors() {

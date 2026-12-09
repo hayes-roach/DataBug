@@ -6,18 +6,46 @@ use databug_core::{Capabilities, Catalog, ColumnMeta, ConnectionConfig, DbKind, 
 use tokio_postgres::{AsyncMessage, Client, SimpleQueryMessage};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
+/// Wraps `MakeRustlsConnect` so SSH-tunneled connections send the original
+/// remote hostname as TLS SNI (and verify against it) instead of `127.0.0.1`.
+#[derive(Clone)]
+struct SniRustlsConnect {
+    inner: MakeRustlsConnect,
+    server_name_override: Option<String>,
+}
+
+impl SniRustlsConnect {
+    fn new(config: rustls::ClientConfig, server_name_override: Option<String>) -> Self {
+        let server_name_override = server_name_override.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        Self { inner: MakeRustlsConnect::new(config), server_name_override }
+    }
+}
+
+impl<S> tokio_postgres::tls::MakeTlsConnect<S> for SniRustlsConnect
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
+    type Stream = <MakeRustlsConnect as tokio_postgres::tls::MakeTlsConnect<S>>::Stream;
+    type TlsConnect = <MakeRustlsConnect as tokio_postgres::tls::MakeTlsConnect<S>>::TlsConnect;
+    type Error = <MakeRustlsConnect as tokio_postgres::tls::MakeTlsConnect<S>>::Error;
+
+    fn make_tls_connect(&mut self, hostname: &str) -> Result<Self::TlsConnect, Self::Error> {
+        let target = self.server_name_override.as_deref().unwrap_or(hostname);
+        <MakeRustlsConnect as tokio_postgres::tls::MakeTlsConnect<S>>::make_tls_connect(&mut self.inner, target)
+    }
+}
+
 /// Also used for engines that speak the PostgreSQL protocol (see `pgwire`).
 pub struct PgConn {
     pub(crate) client: Client,
-    tls: MakeRustlsConnect,
+    tls: SniRustlsConnect,
     notices: Arc<Mutex<Option<Sink>>>,
     pub(crate) kind: DbKind,
 }
 
-fn tls_config() -> MakeRustlsConnect {
-    // Like libpq's `sslmode=prefer/require`: encrypt, but don't verify the
-    // server certificate (most self-hosted servers use self-signed certs).
-    MakeRustlsConnect::new(crate::tls::no_verify_config())
+fn tls_config(cfg: &ConnectionConfig) -> anyhow::Result<SniRustlsConnect> {
+    let rustls_cfg = crate::tls::client_config(cfg.ssl, cfg.ca_cert_path.as_deref())?;
+    Ok(SniRustlsConnect::new(rustls_cfg, cfg.tls_server_name.clone()))
 }
 
 pub(crate) fn pg_error(e: tokio_postgres::Error) -> anyhow::Error {
@@ -59,9 +87,9 @@ impl PgConn {
         pc.ssl_mode(match cfg.ssl {
             SslMode::Disable => tokio_postgres::config::SslMode::Disable,
             SslMode::Prefer => tokio_postgres::config::SslMode::Prefer,
-            SslMode::Require => tokio_postgres::config::SslMode::Require,
+            SslMode::Require | SslMode::VerifyCa | SslMode::VerifyFull => tokio_postgres::config::SslMode::Require,
         });
-        let tls = tls_config();
+        let tls = tls_config(cfg)?;
         let (client, mut connection) = pc.connect(tls.clone()).await.map_err(pg_error)?;
         let notices: Arc<Mutex<Option<Sink>>> = Arc::default();
         let n2 = notices.clone();

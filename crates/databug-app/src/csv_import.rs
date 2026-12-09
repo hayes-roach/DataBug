@@ -63,6 +63,14 @@ fn detect_delimiter(sample: &str) -> u8 {
     (*b",;\t|").into_iter().max_by_key(|d| line.matches(*d as char).count()).unwrap_or(b',')
 }
 
+fn detect_delimiter_from_file(path: &std::path::Path) -> Option<u8> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).ok()?;
+    let mut buf = Vec::new();
+    file.take(4096).read_to_end(&mut buf).ok()?;
+    Some(detect_delimiter(&String::from_utf8_lossy(&buf)))
+}
+
 fn type_for(d: Dialect, t: Inferred) -> &'static str {
     match (d, t) {
         (Dialect::Postgres, Inferred::Int) => "bigint",
@@ -102,8 +110,8 @@ impl CsvImport {
             mapping: Vec::new(),
             new_cols: Vec::new(),
         };
-        if let Ok(bytes) = std::fs::read(&me.path) {
-            me.delimiter = detect_delimiter(&String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]));
+        if let Some(d) = detect_delimiter_from_file(&me.path) {
+            me.delimiter = d;
         }
         me.reload();
         me
@@ -188,12 +196,35 @@ impl CsvImport {
         };
     }
 
+    fn validate(&self) -> Result<(), &'static str> {
+        if self.data().is_empty() {
+            return Err("The file has no data rows");
+        }
+        match &self.target {
+            Some(name) => {
+                if !self.tables.iter().any(|t| &t.name == name) {
+                    return Err("Choose a table");
+                }
+                if !self.mapping.iter().any(|m| m.is_some()) {
+                    return Err("Map at least one CSV column to a table column");
+                }
+            }
+            None => {
+                if self.new_name.trim().is_empty() {
+                    return Err("Enter a name for the new table");
+                }
+                if !self.new_cols.iter().any(|c| c.0) {
+                    return Err("Include at least one column");
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn statements(&self) -> Result<(Vec<String>, String), String> {
+        self.validate().map_err(str::to_string)?;
         let d = self.kind.dialect();
         let data = self.data();
-        if data.is_empty() {
-            return Err("The file has no data rows".into());
-        }
         let cell = |r: &Vec<String>, i: usize| -> Option<String> {
             let v = r.get(i).cloned().unwrap_or_default();
             if self.empty_is_null && v.trim().is_empty() {
@@ -224,7 +255,7 @@ impl CsvImport {
                 let mut t = TableInfo::new(self.new_name.trim(), ObjectKind::Table);
                 t.columns = picks.iter().map(|&i| ColumnInfo { name: self.new_cols[i].1.clone(), data_type: self.new_cols[i].2.clone(), nullable: true, primary_key: false, default: None }).collect();
                 let create = if self.kind == DbKind::MongoDb { vec![] } else { ddl::create_table(d, &self.schema, &t).into_iter().map(|s| s.sql).collect() };
-                let numeric = picks.iter().map(|&i| !self.new_cols[i].2.to_lowercase().contains("text") && !self.new_cols[i].2.to_lowercase().contains("char")).collect();
+                let numeric = picks.iter().map(|&i| databug_core::ColumnMeta::new("", self.new_cols[i].2.as_str()).is_numeric()).collect();
                 (t.name.clone(), t.columns.iter().map(|c| c.name.clone()).collect(), numeric, picks, create)
             }
         };
@@ -348,19 +379,20 @@ impl CsvImport {
                         }
                     });
                 });
-                let plan = self.statements();
+                let valid = self.validate();
                 if let Some(e) = &self.error {
                     crate::theme::error_text(ui, p, e, 13.0);
                 }
-                if let Err(e) = &plan {
+                if let Err(e) = valid {
                     ui.label(RichText::new(e).color(p.warning));
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add_enabled(plan.is_ok(), egui::Button::new(RichText::new("Import").color(Color32::WHITE)).fill(p.accent)).clicked() {
-                            if let Ok((stmts, summary)) = plan {
-                                outcome = ImportOutcome::Run { stmts, summary };
+                        if ui.add_enabled(valid.is_ok(), egui::Button::new(RichText::new("Import").color(Color32::WHITE)).fill(p.accent)).clicked() {
+                            match self.statements() {
+                                Ok((stmts, summary)) => outcome = ImportOutcome::Run { stmts, summary },
+                                Err(e) => self.error = Some(e),
                             }
                         }
                         if ui.button("Cancel").clicked() {
@@ -415,5 +447,45 @@ mod tests {
         assert_eq!(imp.mapping, vec![Some(1), None, Some(0)]);
         let (stmts, _) = imp.statements().unwrap();
         assert_eq!(stmts[1], "INSERT INTO people (name, id) VALUES\n('x', 7)");
+    }
+
+    #[test]
+    fn clickhouse_string_and_non_numeric_types_are_quoted() {
+        let path = std::env::temp_dir().join(format!("databug-csv-ch-{}.csv", std::process::id()));
+        std::fs::write(&path, "code,uid,dt,ts,meta,flag,qty\n007,123,2026,1700000000,42,0,99\n").unwrap();
+        let mut imp = CsvImport::new("c".into(), "default".into(), DbKind::ClickHouse, path.clone(), vec![], None);
+        assert_eq!(imp.new_cols[0].2, "Int64");
+        imp.new_cols[0].2 = "String".into();
+        imp.new_cols[1].2 = "uuid".into();
+        imp.new_cols[2].2 = "date".into();
+        imp.new_cols[3].2 = "timestamp".into();
+        imp.new_cols[4].2 = "jsonb".into();
+        imp.new_cols[5].2 = "boolean".into();
+        let (stmts, _) = imp.statements().unwrap();
+        let insert = stmts.iter().find(|s| s.starts_with("INSERT INTO")).unwrap();
+        assert!(insert.contains("('007', '123', '2026', '1700000000', '42', '0', 99)"), "{insert}");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn numeric_type_detection() {
+        for ty in ["Int64", "Float64", "bigint", "double precision", "INTEGER", "REAL", "Decimal(10, 2)"] {
+            assert!(databug_core::ColumnMeta::new("", ty).is_numeric(), "expected numeric: {ty}");
+        }
+        for ty in ["String", "uuid", "date", "timestamp", "jsonb", "boolean", "text", "varchar(255)"] {
+            assert!(!databug_core::ColumnMeta::new("", ty).is_numeric(), "expected non-numeric: {ty}");
+        }
+    }
+
+    #[test]
+    fn detect_delimiter_reads_only_prefix() {
+        let path = std::env::temp_dir().join(format!("databug-csv-prefix-{}.csv", std::process::id()));
+        let mut content = String::from("a;b;c;");
+        content.push_str(&"x".repeat(4100));
+        content.push_str(&",y".repeat(50));
+        content.push('\n');
+        std::fs::write(&path, &content).unwrap();
+        assert_eq!(detect_delimiter_from_file(&path), Some(b';'));
+        let _ = std::fs::remove_file(&path);
     }
 }

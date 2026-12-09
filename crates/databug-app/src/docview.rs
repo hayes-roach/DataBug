@@ -325,7 +325,7 @@ pub fn show(ui: &mut egui::Ui, p: &Palette, view: &mut ResultView, url_for: &dyn
             section(ui, p, "Fields");
             if let Some(text) = dv.edit.as_mut() {
                 if let Some(e) = &dv.edit_error {
-                    ui.label(RichText::new(e).color(p.danger));
+                    crate::theme::error_text(ui, p, e, 13.0);
                 }
                 ui.add(egui::TextEdit::multiline(text).font(FontId::monospace(12.5)).desired_width(f32::INFINITY).desired_rows(16).code_editor());
                 ui.label(RichText::new("_id, _rev and _attachments stay as they are. Fields you remove are unset.").size(11.0).color(p.faint));
@@ -435,7 +435,7 @@ fn attachment_card(ui: &mut egui::Ui, p: &Palette, dv: &mut DocView, doc: &Value
                     }
                 }
                 Some(Preview::Failed(e)) => {
-                    ui.label(RichText::new(e).size(11.5).color(p.danger));
+                    crate::theme::error_text(ui, p, e, 11.5);
                 }
                 _ => {}
             }

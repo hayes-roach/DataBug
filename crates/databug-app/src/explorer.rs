@@ -688,9 +688,9 @@ pub fn show(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Logo
                 continue;
             }
             if let (Some(err), false) = (failed, disconnected) {
-                ui.horizontal_wrapped(|ui| {
+                ui.horizontal(|ui| {
                     ui.add_space(30.0);
-                    ui.label(RichText::new(err.chars().take(160).collect::<String>()).size(11.5).color(p.danger));
+                    ui.vertical(|ui| crate::theme::error_text(ui, p, err, 11.5));
                 });
                 ui.horizontal(|ui| {
                     ui.add_space(30.0);
@@ -1166,7 +1166,7 @@ fn conn_body(ui: &mut egui::Ui, p: &Palette, st: &mut ExplorerState, logos: &Log
     if let Some(err) = v.error {
         ui.horizontal(|ui| {
             ui.add_space(pad);
-            ui.label(RichText::new(err.chars().take(140).collect::<String>()).size(11.5).color(p.danger));
+            ui.vertical(|ui| crate::theme::error_text(ui, p, err, 11.5));
         });
         ui.horizontal(|ui| {
             ui.add_space(pad);

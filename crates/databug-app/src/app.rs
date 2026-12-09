@@ -60,6 +60,14 @@ struct LogLine {
     sql: Option<String>,
 }
 
+/// One line of the Output tab as plain text, for copying.
+fn log_line_text(l: &LogLine) -> String {
+    match &l.sql {
+        Some(sql) => format!("{}  {}  {}", l.at, l.text, sql),
+        None => format!("{}  {}", l.at, l.text),
+    }
+}
+
 struct Running {
     job: u64,
     started: Instant,
@@ -2369,7 +2377,7 @@ impl DataBugApp {
                     ui.label(RichText::new("A query is running or a transaction is open. Updating restarts DataBug, which cancels it (open transactions are rolled back).").color(p.warning));
                 }
                 if let Some(e) = &self.updates.error {
-                    ui.label(RichText::new(e).color(p.danger));
+                    crate::theme::error_text(ui, p, e, 13.0);
                 }
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -3733,6 +3741,13 @@ impl DataBugApp {
                 tab.bottom = BottomTab::History;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if tab.bottom == BottomTab::Output && !tab.output.is_empty() {
+                    if chip(ui, false, "Copy all".into()) {
+                        ui.ctx().copy_text(tab.output.iter().map(log_line_text).collect::<Vec<_>>().join("\n"));
+                        toast = Some("Output copied".into());
+                    }
+                    ui.add_space(6.0);
+                }
                 if let BottomTab::Result(i) = tab.bottom {
                     if let Some(d) = tab.results.get_mut(i).and_then(|r| r.docs.as_mut()) {
                         if chip(ui, !d.showing, "Table".into()) {
@@ -3818,10 +3833,7 @@ impl DataBugApp {
                     }
                     // messages are selectable text (drag to select, Ctrl/⌘ + C), and
                     // right-click copies a message, its SQL or the whole output
-                    let line_text = |l: &LogLine| match &l.sql {
-                        Some(sql) => format!("{}  {}  {}", l.at, l.text, sql),
-                        None => format!("{}  {}", l.at, l.text),
-                    };
+                    let line_text = log_line_text;
                     let mut copy: Option<String> = None;
                     for l in &tab.output {
                         let row = ui.horizontal_wrapped(|ui| {

@@ -842,6 +842,37 @@ pub fn text_field(ui: &mut egui::Ui, p: &Palette, edit: egui::TextEdit<'_>, widt
     r
 }
 
+/// An error message the user can copy: the whole text, wrapped, selectable
+/// (drag, then Ctrl/⌘ + C), with a small Copy button after it (it reads
+/// "Copied" for a moment after a click) and Copy error on right-click.
+pub fn error_text(ui: &mut egui::Ui, p: &Palette, text: &str, size: f32) {
+    let id = ui.id().with(("error-copied", text));
+    let now = ui.input(|i| i.time);
+    let shown_copied = ui.data(|d| d.get_temp::<f64>(id)).is_some_and(|t| now - t < 1.5);
+    let mut copied = false;
+    ui.horizontal_wrapped(|ui| {
+        let r = ui.add(egui::Label::new(egui::RichText::new(text).size(size).color(p.danger)).selectable(true));
+        r.context_menu(|ui| {
+            if ui.button("Copy error").clicked() {
+                copied = true;
+                ui.close_menu();
+            }
+        });
+        let label = if shown_copied { "Copied" } else { "Copy" };
+        let b = ui.add(egui::Button::new(egui::RichText::new(label).size((size - 1.0).max(10.0)).color(p.muted)).small().fill(Color32::TRANSPARENT));
+        if b.on_hover_text("Copy the whole error").clicked() {
+            copied = true;
+        }
+    });
+    if copied {
+        ui.ctx().copy_text(text.to_owned());
+        ui.data_mut(|d| d.insert_temp(id, now));
+    }
+    if shown_copied || copied {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(300));
+    }
+}
+
 /// A checkbox in the same style as the text fields: a 16 px rounded box
 /// (panel fill, thin border), filled with the accent color and a white tick
 /// when on, with room between the box and its label.

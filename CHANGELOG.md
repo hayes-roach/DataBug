@@ -6,6 +6,11 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- Copy any error: connection and sign-in errors (in the explorer and the connection dialog's Test connection), schema load errors, and errors in the update, CSV import and document views now show in full as selectable text, with a Copy button and Copy error on right-click
+- Output tab: a Copy all button copies every line of the console output
+
 ## [0.28.1] - 2026-12-07
 
 ### Security

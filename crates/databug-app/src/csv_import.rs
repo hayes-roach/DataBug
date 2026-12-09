@@ -350,7 +350,7 @@ impl CsvImport {
                 });
                 let plan = self.statements();
                 if let Some(e) = &self.error {
-                    ui.label(RichText::new(e).color(p.danger));
+                    crate::theme::error_text(ui, p, e, 13.0);
                 }
                 if let Err(e) = &plan {
                     ui.label(RichText::new(e).color(p.warning));

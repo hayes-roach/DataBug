@@ -283,14 +283,14 @@ impl ConnDialog {
                 });
                 ui.add_space(12.0);
                 if let Some(e) = &self.error {
-                    ui.label(RichText::new(e).color(p.danger));
+                    crate::theme::error_text(ui, p, e, 13.0);
                 }
                 match &self.test {
                     Some(Ok(m)) => {
                         ui.label(RichText::new(format!("✔ {m}")).color(p.success));
                     }
                     Some(Err(e)) => {
-                        ui.label(RichText::new(format!("✖ {e}")).color(p.danger));
+                        crate::theme::error_text(ui, p, &format!("✖ {e}"), 13.0);
                     }
                     None => {}
                 }
@@ -584,7 +584,7 @@ fn duckdb_download_ui(ui: &mut egui::Ui, p: &Palette, rt: &tokio::runtime::Handl
         }
     });
     if let Some(e) = &d.state.error {
-        ui.label(RichText::new(format!("✖ {e}")).size(11.5).color(p.danger));
+        crate::theme::error_text(ui, p, &format!("✖ {e}"), 11.5);
     }
 }
 

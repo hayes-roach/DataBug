@@ -1298,34 +1298,19 @@ impl DataBugApp {
         let Some(ti) = self.tabs.iter().position(|t| t.id == tab_id) else { return };
         let Some(cfg) = self.conn(&self.tabs[ti].conn_id).cloned() else { return };
         let d = cfg.kind.dialect();
-        let analyze_runs = explain == Some(true);
-        let mut reasons = Vec::new();
         // a SQL Server batch that runs whole is checked statement by statement
         let parts: Vec<&str> = stmts.iter().flat_map(|(s, _)| statement_parts(s, d).into_iter().map(move |r| &s[r])).collect();
-        for s in parts {
-            let kind = classify(s, d);
-            if explain.is_some() && !analyze_runs {
-                continue;
-            }
-            if cfg.read_only && kind.modifies() && !(analyze_runs && kind != StatementKind::Ddl) {
+        match check_statements_safety(&parts, d, &cfg, explain) {
+            SafetyCheck::BlockReadOnly { sql } => {
                 let t = &mut self.tabs[ti];
-                t.output.push(LogLine { at: now_hms(), kind: LogKind::Error, text: format!("Blocked: {} is read-only", cfg.name), sql: Some(one_line(s, 160)) });
+                t.output.push(LogLine { at: now_hms(), kind: LogKind::Error, text: format!("Blocked: {} is read-only", cfg.name), sql: Some(sql) });
                 t.bottom = BottomTab::Output;
-                return;
             }
-            for dz in dangers(s, d) {
-                reasons.push(format!("{} — {}", dz.message(), one_line(s, 80)));
+            SafetyCheck::Confirm(reasons) => {
+                self.confirm = Some(Confirm { tab_id, title: if cfg.production { "Run on production?".into() } else { "Run this statement?".into() }, reasons, stmts, explain, edit_refresh });
             }
-            if cfg.production && kind.modifies() && !analyze_runs {
-                reasons.push(format!("Changes data on production connection “{}” — {}", cfg.name, one_line(s, 80)));
-            }
+            SafetyCheck::Allow => self.dispatch(ti, stmts, explain, edit_refresh, ctx),
         }
-        reasons.dedup();
-        if !reasons.is_empty() {
-            self.confirm = Some(Confirm { tab_id, title: if cfg.production { "Run on production?".into() } else { "Run this statement?".into() }, reasons, stmts, explain, edit_refresh });
-            return;
-        }
-        self.dispatch(ti, stmts, explain, edit_refresh, ctx);
     }
 
     fn dispatch(&mut self, ti: usize, mut stmts: Vec<(String, Range<usize>)>, explain: Option<bool>, edit_refresh: Option<usize>, ctx: &egui::Context) {
@@ -5467,8 +5452,72 @@ impl DataBugApp {
             edge_resize(ctx);
         }
     }
-}    #[test]
-    fn wheel_lines_become_small_steps() {
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum SafetyCheck {
+    Allow,
+    BlockReadOnly { sql: String },
+    Confirm(Vec<String>),
+}
+
+fn check_statements_safety(parts: &[&str], dialect: Dialect, cfg: &ConnectionConfig, explain: Option<bool>) -> SafetyCheck {
+    let analyze_runs = explain == Some(true);
+    let mut reasons = Vec::new();
+    for &s in parts {
+        let kind = classify(s, dialect);
+        if explain.is_some() && !analyze_runs {
+            continue;
+        }
+        if cfg.read_only && kind.modifies() {
+            return SafetyCheck::BlockReadOnly { sql: one_line(s, 160) };
+        }
+        for dz in dangers(s, dialect) {
+            reasons.push(format!("{} — {}", dz.message(), one_line(s, 80)));
+        }
+        if cfg.production && kind.modifies() {
+            let msg = if analyze_runs {
+                format!("EXPLAIN ANALYZE executes a modifying statement on production connection “{}” — {}", cfg.name, one_line(s, 80))
+            } else {
+                format!("Changes data on production connection “{}” — {}", cfg.name, one_line(s, 80))
+            };
+            reasons.push(msg);
+        }
+    }
+    reasons.dedup();
+    if reasons.is_empty() {
+        SafetyCheck::Allow
+    } else {
+        SafetyCheck::Confirm(reasons)
+    }
+}
+
+#[test]
+fn explain_analyze_write_checks_production_and_read_only() {
+    let mut prod = ConnectionConfig::new(DbKind::Postgres);
+    prod.name = "prod".into();
+    prod.production = true;
+
+    let res = check_statements_safety(&["DELETE FROM orders WHERE id = 1"], Dialect::Postgres, &prod, Some(true));
+    assert!(matches!(res, SafetyCheck::Confirm(ref r) if r.iter().any(|m| m.contains("EXPLAIN ANALYZE"))));
+
+    assert_eq!(check_statements_safety(&["SELECT 1"], Dialect::Postgres, &prod, Some(true)), SafetyCheck::Allow);
+    assert_eq!(check_statements_safety(&["DELETE FROM orders"], Dialect::Postgres, &prod, Some(false)), SafetyCheck::Allow);
+
+    let mut ro = ConnectionConfig::new(DbKind::Postgres);
+    ro.name = "ro".into();
+    ro.read_only = true;
+
+    assert!(matches!(
+        check_statements_safety(&["DELETE FROM orders WHERE id = 1"], Dialect::Postgres, &ro, Some(true)),
+        SafetyCheck::BlockReadOnly { .. }
+    ));
+    assert_eq!(check_statements_safety(&["SELECT 1"], Dialect::Postgres, &ro, Some(true)), SafetyCheck::Allow);
+    assert_eq!(check_statements_safety(&["DELETE FROM orders"], Dialect::Postgres, &ro, Some(false)), SafetyCheck::Allow);
+}
+
+#[test]
+fn wheel_lines_become_small_steps() {
         let m = egui::Modifiers::NONE;
         let e = vec![egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: egui::vec2(0.0, -1.0), modifiers: m }, egui::Event::PointerGone];
         let out = crate::app::immediate_wheel(e, 40.0, 600.0);

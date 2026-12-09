@@ -161,12 +161,145 @@ pub fn split_args(args: &str) -> Vec<&str> {
     out
 }
 
+fn decode_json5_key(raw: &str) -> String {
+    if !raw.contains('\\') {
+        return raw.to_string();
+    }
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('u') => {
+                let mut hex = String::with_capacity(4);
+                for _ in 0..4 {
+                    if let Some(&h) = chars.peek() {
+                        if h.is_ascii_hexdigit() {
+                            hex.push(chars.next().unwrap());
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                if hex.len() == 4 {
+                    if let Some(decoded) = u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                        out.push(decoded);
+                        continue;
+                    }
+                }
+                out.push_str("\\u");
+                out.push_str(&hex);
+            }
+            Some('x') => {
+                let mut hex = String::with_capacity(2);
+                for _ in 0..2 {
+                    if let Some(&h) = chars.peek() {
+                        if h.is_ascii_hexdigit() {
+                            hex.push(chars.next().unwrap());
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                if hex.len() == 2 {
+                    if let Some(decoded) = u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                        out.push(decoded);
+                        continue;
+                    }
+                }
+                out.push_str("\\x");
+                out.push_str(&hex);
+            }
+            Some(other) => out.push(other),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+fn is_write_stage_key(raw: &str) -> bool {
+    matches!(decode_json5_key(raw).as_str(), "$out" | "$merge")
+}
+
+fn aggregate_has_write_stage(args: &str) -> bool {
+    let b = args.as_bytes();
+    let skip_trivia = |i: &mut usize| {
+        while *i < b.len() {
+            if (b[*i] as char).is_whitespace() {
+                *i += 1;
+            } else if *i + 1 < b.len() && b[*i] == b'/' && b[*i + 1] == b'/' {
+                *i += 2;
+                while *i < b.len() && b[*i] != b'\n' {
+                    *i += 1;
+                }
+            } else if *i + 1 < b.len() && b[*i] == b'/' && b[*i + 1] == b'*' {
+                *i += 2;
+                while *i + 1 < b.len() && !(b[*i] == b'*' && b[*i + 1] == b'/') {
+                    *i += 1;
+                }
+                *i = (*i + 2).min(b.len());
+            } else {
+                break;
+            }
+        }
+    };
+    let mut i = 0;
+    while i < b.len() {
+        skip_trivia(&mut i);
+        if i >= b.len() {
+            break;
+        }
+        let c = b[i];
+        if c == b'"' || c == b'\'' {
+            let q = c;
+            i += 1;
+            let start = i;
+            while i < b.len() {
+                if b[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b[i] == q {
+                    break;
+                }
+                i += 1;
+            }
+            let key = &args[start..i.min(b.len())];
+            if i < b.len() {
+                i += 1;
+            }
+            skip_trivia(&mut i);
+            if i < b.len() && b[i] == b':' && is_write_stage_key(key) {
+                return true;
+            }
+        } else if c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c == b'\\' {
+            let start = i;
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] == b'$' || b[i] == b'\\') {
+                i += 1;
+            }
+            let key = &args[start..i];
+            skip_trivia(&mut i);
+            if i < b.len() && b[i] == b':' && is_write_stage_key(key) {
+                return true;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    false
+}
+
 pub fn classify(stmt: &str) -> StatementKind {
     match parse(stmt) {
         Ok(MongoStatement::Show(_)) => StatementKind::Read,
         Ok(MongoStatement::Command { calls, .. }) => {
             let m = calls[0].name.as_str();
-            if READ_METHODS.contains(&m) {
+            if m == "aggregate" && aggregate_has_write_stage(&calls[0].args) {
+                StatementKind::Write
+            } else if READ_METHODS.contains(&m) {
                 StatementKind::Read
             } else if matches!(m, "drop" | "dropDatabase" | "createIndex" | "dropIndex" | "createCollection" | "renameCollection") {
                 StatementKind::Ddl
@@ -225,5 +358,21 @@ mod tests {
         assert!(dangers("db.t.deleteMany({a: 1})").is_empty());
         assert_eq!(classify("db.t.find()"), StatementKind::Read);
         assert_eq!(classify("db.t.insertOne({})"), StatementKind::Write);
+    }
+
+    #[test]
+    fn aggregate_out_and_merge_are_writes() {
+        assert_eq!(classify(r#"db.col.aggregate([{$match: {a: 1}}, {$out: "x"}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{"$match": {"a": 1}}, {"$out": "x"}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{$match: {a: 1}}, {$merge: {into: "target"}}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{'$merge': {into: 'target'}}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{$match: {a: 1}}, {$group: {_id: "$b", n: {$sum: 1}}}])"#), StatementKind::Read);
+        assert_eq!(classify(r#"db.col.aggregate([{$match: {note: "$out"}}])"#), StatementKind::Read);
+        assert_eq!(classify(r#"db.col.aggregate([{"\u0024out": "victim"}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{"\u0024merge": {into: "victim"}}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{'\u0024out': 'victim'}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{\u0024out: "victim"}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{\u0024merge: {into: "victim"}}])"#), StatementKind::Write);
+        assert_eq!(classify(r#"db.col.aggregate([{"\x24out": "victim"}])"#), StatementKind::Write);
     }
 }

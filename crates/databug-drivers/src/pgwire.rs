@@ -3,7 +3,7 @@
 //! mode). They share `PgConn` for connecting and running statements; this
 //! module holds what differs per engine.
 
-use crate::pg::{pg_error, PgConn};
+use crate::pg::PgConn;
 use crate::{cell, collect, collect_named, infoschema, scalar, SourceRef};
 use databug_core::{Capabilities, Catalog, ColumnInfo, DbKind, DbObject, Dialect, IndexInfo, ObjectKind, Plan, SchemaInfo, TableInfo};
 use tokio_postgres::SimpleQueryMessage;
@@ -150,15 +150,9 @@ pub(crate) async fn explain(c: &mut PgConn, stmt: &str, analyze: bool) -> anyhow
     };
     // EXPLAIN ANALYZE runs the statement; keep writes from sticking.
     let wrap = analyze && databug_sql::classify(stmt, Dialect::Postgres).modifies();
-    if wrap {
-        c.client.simple_query("BEGIN").await.map_err(pg_error)?;
-    }
-    let res = c.client.simple_query(&sql).await.map_err(pg_error);
-    if wrap {
-        let _ = c.client.simple_query("ROLLBACK").await;
-    }
+    let msgs = c.run_explain_query(&sql, wrap).await?;
     let mut lines = Vec::new();
-    for m in res? {
+    for m in msgs {
         if let SimpleQueryMessage::Row(r) = m {
             // one line per row; CockroachDB's verbose plan has a single `info` column
             let parts: Vec<&str> = (0..r.len()).filter_map(|i| r.get(i)).collect();

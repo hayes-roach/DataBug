@@ -245,20 +245,144 @@ impl DbConnection for MyConn {
     async fn explain(&mut self, stmt: &str, analyze: bool) -> anyhow::Result<Plan> {
         if analyze {
             let modifies = databug_sql::classify(stmt, Dialect::MySql).modifies();
-            if modifies {
-                self.conn.query_drop("START TRANSACTION").await.map_err(my_error)?;
-            }
-            let res: Result<Vec<String>, _> = self.conn.query(format!("EXPLAIN ANALYZE {stmt}")).await;
-            if modifies {
-                let _ = self.conn.query_drop("ROLLBACK").await;
-            }
-            let raw = res.map_err(my_error)?.join("\n");
-            return Ok(Plan { root: None, raw, format: "text" });
+            let sql = format!("EXPLAIN ANALYZE {stmt}");
+            let rows = run_mysql_explain_guarded(&mut MyConnRunner(&mut self.conn), &sql, modifies).await?;
+            return Ok(Plan { root: None, raw: rows.join("\n"), format: "text" });
         }
         let rows: Vec<String> = self.conn.query(format!("EXPLAIN FORMAT=JSON {stmt}")).await.map_err(my_error)?;
         let raw = rows.join("\n");
         let root = plan::from_generic_json(&raw);
         let pretty = serde_json::from_str::<serde_json::Value>(&raw).ok().and_then(|v| serde_json::to_string_pretty(&v).ok()).unwrap_or(raw);
         Ok(Plan { root, raw: pretty, format: "json" })
+    }
+}
+
+const EXPLAIN_SAVEPOINT: &str = "databug_explain";
+
+#[async_trait]
+trait MyExplainRunner: Send {
+    async fn in_transaction(&mut self) -> anyhow::Result<bool>;
+    async fn exec_control(&mut self, sql: &str) -> anyhow::Result<()>;
+    async fn exec_explain(&mut self, sql: &str) -> anyhow::Result<Vec<String>>;
+}
+
+async fn run_mysql_explain_guarded<R: MyExplainRunner>(runner: &mut R, sql: &str, wrap: bool) -> anyhow::Result<Vec<String>> {
+    if !wrap {
+        return runner.exec_explain(sql).await;
+    }
+    if runner.in_transaction().await? {
+        runner.exec_control(&format!("SAVEPOINT {EXPLAIN_SAVEPOINT}")).await?;
+        let res = runner.exec_explain(sql).await;
+        let _ = runner.exec_control(&format!("ROLLBACK TO SAVEPOINT {EXPLAIN_SAVEPOINT}")).await;
+        let _ = runner.exec_control(&format!("RELEASE SAVEPOINT {EXPLAIN_SAVEPOINT}")).await;
+        res
+    } else {
+        runner.exec_control("START TRANSACTION").await?;
+        let res = runner.exec_explain(sql).await;
+        let _ = runner.exec_control("ROLLBACK").await;
+        res
+    }
+}
+
+struct MyConnRunner<'a>(&'a mut Conn);
+
+#[async_trait]
+impl MyExplainRunner for MyConnRunner<'_> {
+    async fn in_transaction(&mut self) -> anyhow::Result<bool> {
+        self.0.ping().await.map_err(my_error)?;
+        Ok(self
+            .0
+            .last_ok_packet()
+            .is_some_and(|ok| ok.status_flags().contains(mysql_async::consts::StatusFlags::SERVER_STATUS_IN_TRANS)))
+    }
+
+    async fn exec_control(&mut self, sql: &str) -> anyhow::Result<()> {
+        self.0.query_drop(sql).await.map_err(my_error)
+    }
+
+    async fn exec_explain(&mut self, sql: &str) -> anyhow::Result<Vec<String>> {
+        self.0.query(sql).await.map_err(my_error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MockMyRunner {
+        in_tx: bool,
+        explain_ok: bool,
+        log: Vec<String>,
+    }
+
+    #[async_trait]
+    impl MyExplainRunner for MockMyRunner {
+        async fn in_transaction(&mut self) -> anyhow::Result<bool> {
+            Ok(self.in_tx)
+        }
+
+        async fn exec_control(&mut self, sql: &str) -> anyhow::Result<()> {
+            self.log.push(sql.to_string());
+            Ok(())
+        }
+
+        async fn exec_explain(&mut self, sql: &str) -> anyhow::Result<Vec<String>> {
+            self.log.push(sql.to_string());
+            if self.explain_ok {
+                Ok(vec!["plan".into()])
+            } else {
+                Err(anyhow::anyhow!("explain failed"))
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn explain_outside_tx_starts_and_rolls_back() {
+        let mut ok_runner = MockMyRunner { in_tx: false, explain_ok: true, log: vec![] };
+        let res = run_mysql_explain_guarded(&mut ok_runner, "EXPLAIN ANALYZE DELETE FROM t", true).await;
+        assert_eq!(res.unwrap(), vec!["plan"]);
+        assert_eq!(ok_runner.log, vec!["START TRANSACTION", "EXPLAIN ANALYZE DELETE FROM t", "ROLLBACK"]);
+
+        let mut err_runner = MockMyRunner { in_tx: false, explain_ok: false, log: vec![] };
+        let res = run_mysql_explain_guarded(&mut err_runner, "EXPLAIN ANALYZE DELETE FROM t", true).await;
+        assert!(res.is_err());
+        assert_eq!(err_runner.log, vec!["START TRANSACTION", "EXPLAIN ANALYZE DELETE FROM t", "ROLLBACK"]);
+    }
+
+    #[tokio::test]
+    async fn explain_inside_tx_uses_savepoint_without_implicit_commit() {
+        let mut ok_runner = MockMyRunner { in_tx: true, explain_ok: true, log: vec![] };
+        let res = run_mysql_explain_guarded(&mut ok_runner, "EXPLAIN ANALYZE DELETE FROM t", true).await;
+        assert_eq!(res.unwrap(), vec!["plan"]);
+        assert_eq!(
+            ok_runner.log,
+            vec![
+                "SAVEPOINT databug_explain",
+                "EXPLAIN ANALYZE DELETE FROM t",
+                "ROLLBACK TO SAVEPOINT databug_explain",
+                "RELEASE SAVEPOINT databug_explain",
+            ]
+        );
+
+        let mut err_runner = MockMyRunner { in_tx: true, explain_ok: false, log: vec![] };
+        let res = run_mysql_explain_guarded(&mut err_runner, "EXPLAIN ANALYZE DELETE FROM t", true).await;
+        assert!(res.is_err());
+        assert_eq!(
+            err_runner.log,
+            vec![
+                "SAVEPOINT databug_explain",
+                "EXPLAIN ANALYZE DELETE FROM t",
+                "ROLLBACK TO SAVEPOINT databug_explain",
+                "RELEASE SAVEPOINT databug_explain",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn explain_unwrapped_runs_directly() {
+        let mut runner = MockMyRunner { in_tx: true, explain_ok: true, log: vec![] };
+        let res = run_mysql_explain_guarded(&mut runner, "EXPLAIN ANALYZE SELECT 1", false).await;
+        assert_eq!(res.unwrap(), vec!["plan"]);
+        assert_eq!(runner.log, vec!["EXPLAIN ANALYZE SELECT 1"]);
     }
 }

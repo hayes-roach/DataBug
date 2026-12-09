@@ -10,7 +10,7 @@ use tokio::sync::{mpsc as tmpsc, Notify};
 pub type SessionId = u64;
 
 pub enum Cmd {
-    Execute { job: u64, stmts: Vec<String>, opts: ExecOptions },
+    Execute { job: u64, stmts: Vec<String>, opts: ExecOptions, rollback_on_error: bool },
     Explain { job: u64, stmt: String, analyze: bool },
     Introspect,
     /// List the databases on the server.
@@ -202,7 +202,7 @@ async fn worker(
             }
         }
         match cmd {
-            Cmd::Execute { job, stmts, opts } => {
+            Cmd::Execute { job, stmts, opts, rollback_on_error } => {
                 let mut dropped = false;
                 for (idx, stmt) in stmts.iter().enumerate() {
                     let sink: Sink = {
@@ -224,6 +224,15 @@ async fn worker(
                         Some(Err(e)) => {
                             let msg = format!("{e:#}");
                             dropped = connection_lost(c.as_ref(), &msg);
+                            if rollback_on_error && idx > 0 && !dropped {
+                                let quiet: Sink = Arc::new(|_| {});
+                                if let Err(re) = c.execute("ROLLBACK", &ExecOptions { row_limit: 1 }, &quiet).await {
+                                    let rmsg = format!("{re:#}");
+                                    if connection_lost(c.as_ref(), &rmsg) {
+                                        dropped = true;
+                                    }
+                                }
+                            }
                             send(Ev::StmtDone { job, idx, elapsed, error: Some(msg) });
                             break;
                         }

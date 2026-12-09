@@ -277,6 +277,10 @@ impl Dialect {
             _ => "BEGIN",
         }
     }
+
+    pub fn supports_transactions(self) -> bool {
+        matches!(self, Dialect::Postgres | Dialect::MySql | Dialect::MsSql | Dialect::Sqlite)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

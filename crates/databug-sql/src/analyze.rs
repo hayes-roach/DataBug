@@ -32,10 +32,12 @@ impl TableRef {
 pub fn unquote(s: &str) -> String {
     let b = s.as_bytes();
     if b.len() >= 2 {
-        let (f, l) = (b[0], b[b.len() - 1]);
-        if (f == b'"' && l == b'"') || (f == b'`' && l == b'`') || (f == b'[' && l == b']') {
-            return s[1..s.len() - 1].to_string();
-        }
+        return match (b[0], b[b.len() - 1]) {
+            (b'"', b'"') => s[1..s.len() - 1].replace("\"\"", "\""),
+            (b'`', b'`') => s[1..s.len() - 1].replace("``", "`"),
+            (b'[', b']') => s[1..s.len() - 1].replace("]]", "]"),
+            _ => s.to_string(),
+        };
     }
     s.to_string()
 }
@@ -824,5 +826,16 @@ mod tests {
         assert_eq!(name_at(src, src.len() - 2, Dialect::Postgres), Some((Some("public".into()), "Orders".into())));
         assert_eq!(name_at(src, src.find(", x").unwrap() + 2, Dialect::MsSql), Some((None, "x".into())));
         assert_eq!(name_at(src, src.find("= 1").unwrap() + 2, Dialect::MsSql), None);
+    }
+
+    #[test]
+    fn unquote_unescapes_doubled_quotes() {
+        assert_eq!(unquote("\"a\"\"b\""), "a\"b");
+        assert_eq!(unquote("`a``b`"), "a`b");
+        assert_eq!(unquote("[a]]b c]"), "a]b c");
+        assert_eq!(unquote("plain"), "plain");
+        assert_eq!(unquote("имя"), "имя");
+        assert_eq!(unquote("café"), "café");
+        assert_eq!(unquote("\"имя\"\"1\""), "имя\"1");
     }
 }

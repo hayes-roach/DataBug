@@ -1041,6 +1041,43 @@ impl DataBugApp {
         self.active
     }
 
+    fn open_sql_file_tab(&mut self, conn_id: String, title: String, path: std::path::PathBuf, text: String) -> usize {
+        let id = self.id();
+        let dialect = self.conn(&conn_id).map(|c| c.kind.dialect()).unwrap_or(Dialect::Postgres);
+        let mut editor = Editor::new(egui::Id::new(("editor", id)), text, dialect);
+        editor.set_text(editor.text.clone());
+        let saved_version = (std::fs::read_to_string(&path).ok().as_deref() == Some(editor.text.as_str()))
+            .then_some(editor.version());
+        editor.clear_undo();
+        editor.select(0..0);
+        let doc = self.editors.iter().map(|e| e.id).chain(self.tabs.iter().map(|t| t.doc)).max().unwrap_or(0) + 1;
+        self.tabs.push(Tab {
+            id,
+            conn_id,
+            title,
+            editor,
+            results: Vec::new(),
+            bottom: BottomTab::Output,
+            output: Vec::new(),
+            plan: None,
+            running: None,
+            manual_tx: false,
+            in_tx: false,
+            session: None,
+            state: ConnState::Idle,
+            caps: Capabilities::default(),
+            tool: None,
+            after_job: None,
+            doc,
+            synced: 0,
+            file_path: Some(path),
+            saved_version,
+            param_values: HashMap::new(),
+        });
+        self.active = self.tabs.len() - 1;
+        self.active
+    }
+
     fn close_tab(&mut self, idx: usize) {
         if idx < self.tabs.len() {
             // saved first: an empty console leaves the list here, any other
@@ -1155,16 +1192,27 @@ impl DataBugApp {
             return;
         }
         let Some(e) = self.editors.iter().find(|e| e.id == id).cloned() else { return };
-        if self.conn(&e.conn_id).is_none() {
-            self.toast("That query console's connection no longer exists");
-            return;
-        }
-        let ti = self.open_console(&e.conn_id, Some(e.text.clone()), ctx);
+        let ti = if e.conn_id.is_empty() {
+            let Some(path) = e.file_path.clone() else {
+                self.toast("That query console's connection no longer exists");
+                return;
+            };
+            self.open_sql_file_tab(String::new(), e.title.clone(), path, e.text.clone())
+        } else {
+            if self.conn(&e.conn_id).is_none() {
+                self.toast("That query console's connection no longer exists");
+                return;
+            }
+            self.open_console(&e.conn_id, Some(e.text.clone()), ctx)
+        };
         let t = &mut self.tabs[ti];
         t.doc = e.id;
         t.title = e.title;
         t.file_path = e.file_path;
-        t.saved_version = t.file_path.as_ref().map(|_| t.editor.version());
+        t.saved_version = t.file_path.as_deref().and_then(|path| {
+            (std::fs::read_to_string(path).ok().as_deref() == Some(t.editor.text.as_str()))
+                .then_some(t.editor.version())
+        });
         t.synced = t.editor.version();
         t.editor.set_schema(e.schema);
         t.editor.clear_undo();
@@ -1209,6 +1257,7 @@ impl DataBugApp {
 
     /// Point a console at another database of the same connection.
     fn set_tab_database(&mut self, ti: usize, conn_id: String, ctx: &egui::Context) {
+        let new_dialect = self.conn(&conn_id).map(|c| c.kind.dialect());
         let Some(t) = self.tabs.get_mut(ti) else { return };
         if t.conn_id == conn_id {
             return;
@@ -1222,6 +1271,9 @@ impl DataBugApp {
         }
         t.state = ConnState::Idle;
         t.conn_id = conn_id.clone();
+        if let Some(d) = new_dialect {
+            t.editor.dialect = d;
+        }
         t.editor.set_schema(None);
         t.synced = 0;
         self.ensure_catalog(&conn_id, ctx);
@@ -1299,6 +1351,10 @@ impl DataBugApp {
 
     fn request_run(&mut self, script: bool, explain: Option<bool>, ctx: &egui::Context) {
         let Some(tab) = self.tabs.get(self.active) else { return };
+        if self.conn(&tab.conn_id).is_none() {
+            self.toast("Choose a connection to run this file");
+            return;
+        }
         if tab.running.is_some() {
             self.toast("A query is already running in this query console");
             return;
@@ -3235,16 +3291,7 @@ impl DataBugApp {
         }
     }
 
-    fn open_sql_file(&mut self, ctx: &egui::Context) {
-        let Some(conn_id) = self
-            .tabs
-            .get(self.active)
-            .map(|t| t.conn_id.clone())
-            .or_else(|| self.connections.first().map(|c| c.id.clone()))
-        else {
-            self.toast("Add a connection first to open a SQL file");
-            return;
-        };
+    fn open_sql_file(&mut self, _ctx: &egui::Context) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("SQL", &["sql"])
             .add_filter("All files", &["*"])
@@ -3268,14 +3315,13 @@ impl DataBugApp {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "query.sql".into());
-        let ti = self.open_console(&conn_id, Some(text), ctx);
-        let t = &mut self.tabs[ti];
-        t.title = filename;
-        t.file_path = Some(path);
-        t.saved_version = Some(t.editor.version());
-        t.synced = 0;
-        t.editor.clear_undo();
-        t.editor.select(0..0);
+        let conn_id = self
+            .tabs
+            .get(self.active)
+            .map(|t| t.conn_id.clone())
+            .filter(|id| !id.is_empty() && self.conn(id).is_some())
+            .unwrap_or_default();
+        self.open_sql_file_tab(conn_id, filename, path, text);
     }
 
     fn save_active_file(&mut self, save_as: bool) {
@@ -3530,6 +3576,18 @@ impl DataBugApp {
                             }
                         });
                     }
+                } else if scope.is_none() && !self.connections.is_empty() {
+                    let btn = tb::button(ui, p, Kind::Ghost, Some(Icon::Schema), "No connection", true, true)
+                        .on_hover_text("Attach this file to a connection to run queries");
+                    tb::dropdown(ui, &btn, 260.0, |ui| {
+                        ui.label(RichText::new("Connection").size(11.5).color(p.muted));
+                        for c in &self.connections {
+                            if ui.selectable_label(false, &c.name).clicked() {
+                                pick_db = Some(c.id.clone());
+                                tb::close(ui);
+                            }
+                        }
+                    });
                 }
                 if let Some(cfg) = &cfg {
                     if cfg.read_only {
@@ -5706,17 +5764,83 @@ impl DataBugApp {
     }
 }
 
+fn resolve_atomic_target(path: &std::path::Path) -> std::path::PathBuf {
+    let is_symlink = std::fs::symlink_metadata(path)
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false);
+    if !is_symlink {
+        return path.to_path_buf();
+    }
+    if let Ok(resolved) = std::fs::canonicalize(path) {
+        return resolved;
+    }
+    if let Ok(link) = std::fs::read_link(path) {
+        if link.is_absolute() {
+            return link;
+        }
+        if let Some(parent) = path.parent() {
+            return parent.join(link);
+        }
+        return link;
+    }
+    path.to_path_buf()
+}
+
 fn write_file_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
-    let name = path
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let target = resolve_atomic_target(path);
+    let perms = std::fs::metadata(&target).ok().map(|m| m.permissions());
+    let name = target
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "file".to_string());
-    let tmp = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
-    if let Err(e) = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path)) {
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp = target.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()));
+    let res = (|| -> std::io::Result<()> {
+        std::fs::write(&tmp, bytes)?;
+        if let Some(perms) = perms {
+            std::fs::set_permissions(&tmp, perms)?;
+        }
+        std::fs::rename(&tmp, &target)
+    })();
+    if let Err(e) = res {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
     Ok(())
+}
+
+#[test]
+fn write_file_atomic_preserves_symlink_and_permissions() {
+    let dir = std::env::temp_dir().join(format!("databug-atomic-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let target = dir.join("target.sql");
+    std::fs::write(&target, b"SELECT 1;").unwrap();
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o640)).unwrap();
+        let link = dir.join("link.sql");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        write_file_atomic(&link, b"SELECT 2;").unwrap();
+
+        assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "SELECT 2;");
+        let mode = std::fs::metadata(&target).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o640);
+    }
+
+    #[cfg(not(unix))]
+    {
+        write_file_atomic(&target, b"SELECT 2;").unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "SELECT 2;");
+    }
+
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

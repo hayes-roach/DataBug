@@ -463,7 +463,7 @@ pub fn redact_secrets(sql: &str) -> String {
         .expect("valid redis auth regex")
     });
     let uri_creds = URI_CREDS.get_or_init(|| {
-        regex::Regex::new(r#"(?i)([a-z][a-z0-9+.-]*://[^\s/:@"'<>?#]+:)([^\s/@"'<>?#]+)(@)"#)
+        regex::Regex::new(r#"(?i)([a-z][a-z0-9+.-]*://)([^\s"'<>?#]+)"#)
             .expect("valid uri creds regex")
     });
     let mut out = sql.to_string();
@@ -479,8 +479,40 @@ pub fn redact_secrets(sql: &str) -> String {
             }
         })
         .into_owned();
-    out = uri_creds.replace_all(&out, "${1}***${3}").into_owned();
+    out = uri_creds
+        .replace_all(&out, |caps: &regex::Captures<'_>| {
+            let scheme = &caps[1];
+            let rest = &caps[2];
+            redact_uri_authority(scheme, rest).unwrap_or_else(|| caps[0].to_string())
+        })
+        .into_owned();
     out
+}
+
+fn redact_uri_authority(scheme: &str, rest: &str) -> Option<String> {
+    let colon = rest.find(':')?;
+    if colon == 0 || rest[..colon].contains('/') || rest[..colon].contains('@') {
+        return None;
+    }
+    let user = &rest[..colon];
+    let after_colon = &rest[colon + 1..];
+    let first_slash = after_colon.find('/');
+    let before_slash = match first_slash {
+        Some(i) => &after_colon[..i],
+        None => after_colon,
+    };
+    let at = if let Some(at) = before_slash.rfind('@') {
+        at
+    } else if !before_slash.is_empty() && before_slash.bytes().all(|b| b.is_ascii_digit()) {
+        // host:port/path containing an '@' (e.g. email in path), not userinfo
+        return None;
+    } else {
+        after_colon.rfind('@')?
+    };
+    if at == 0 || at + 1 >= after_colon.len() {
+        return None;
+    }
+    Some(format!("{scheme}{user}:***{}", &after_colon[at..]))
 }
 
 /// Consoles were named "console", "console_2", …; they're query consoles now.
@@ -514,7 +546,7 @@ mod tests {
         assert_eq!(redact_secrets("auth \"my secret\""), "auth '***'");
         assert_eq!(redact_secrets("AUTH default s3cret"), "AUTH default '***'");
         assert_eq!(redact_secrets("  AUTH alice \"p@ss word\"\nGET key"), "  AUTH alice '***'\nGET key");
-        // URI credentials
+        // URI credentials (including passwords with '/' or '@')
         assert_eq!(
             redact_secrets("COPY t FROM 'postgres://admin:topsecret@db.example.com:5432/app'"),
             "COPY t FROM 'postgres://admin:***@db.example.com:5432/app'"
@@ -523,9 +555,23 @@ mod tests {
             redact_secrets("SELECT 'redis://user:p4ss@192.0.2.10:6379/0', 'https://example.com/a'"),
             "SELECT 'redis://user:***@192.0.2.10:6379/0', 'https://example.com/a'"
         );
+        assert_eq!(
+            redact_secrets("postgres://admin:pa/ss@db/app"),
+            "postgres://admin:***@db/app"
+        );
+        assert_eq!(
+            redact_secrets("postgres://admin:p@ss@db/app"),
+            "postgres://admin:***@db/app"
+        );
         // URL port + '@' in path/query must not be treated as userinfo credentials
-        let port_url = "SELECT 'http://example.com:8080/users/alice@example.com', 'https://example.com:443?email=a@b.com'";
-        assert_eq!(redact_secrets(port_url), port_url);
+        assert_eq!(
+            redact_secrets("http://example.com:8080/users/alice@example.com"),
+            "http://example.com:8080/users/alice@example.com"
+        );
+        assert_eq!(
+            redact_secrets("https://example.com:443?email=alice@example.com"),
+            "https://example.com:443?email=alice@example.com"
+        );
     }
 
     #[test]

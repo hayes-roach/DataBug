@@ -55,6 +55,7 @@ impl ParamsDialog {
     pub fn show(&mut self, ctx: &egui::Context, p: &Palette) -> ParamsOutcome {
         let mut outcome = ParamsOutcome::Open;
         let mut open = true;
+        let mut enter_in_field = false;
         egui::Window::new(RichText::new("Query parameters").font(bold(15.0)))
             .id(egui::Id::new("query-params"))
             .open(&mut open)
@@ -90,6 +91,11 @@ impl ParamsDialog {
                                         resp.request_focus();
                                         self.focused = true;
                                     }
+                                    if (resp.has_focus() || resp.lost_focus())
+                                        && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                    {
+                                        enter_in_field = true;
+                                    }
                                     ui.end_row();
                                 }
                             });
@@ -108,7 +114,7 @@ impl ParamsDialog {
                                 .fill(p.accent),
                         )
                         .clicked()
-                        || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                        || enter_in_field
                     {
                         outcome = ParamsOutcome::Run;
                     }

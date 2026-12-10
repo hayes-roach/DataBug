@@ -9,12 +9,23 @@ use databug_core::{Catalog, Dialect};
 use databug_sql::{inspect, tokenize, CompletionItem, Diagnostic, ItemKind, Severity, TokKind};
 
 const MAX_UNDO_ENTRIES: usize = 200;
+const MAX_UNDO_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone)]
 struct UndoEntry {
     text: String,
     cursor: usize,
     selection: Option<Range<usize>>,
+}
+
+fn trim_undo_stack(stack: &mut Vec<UndoEntry>, max_bytes: usize) {
+    while stack.len() > MAX_UNDO_ENTRIES {
+        stack.remove(0);
+    }
+    let mut total: usize = stack.iter().map(|e| e.text.len()).sum();
+    while stack.len() > 1 && total > max_bytes {
+        total = total.saturating_sub(stack.remove(0).text.len());
+    }
 }
 
 struct Popup {
@@ -306,9 +317,7 @@ impl Editor {
             cursor: self.cursor,
             selection: self.selection.clone(),
         });
-        if self.undo_stack.len() > MAX_UNDO_ENTRIES {
-            self.undo_stack.remove(0);
-        }
+        trim_undo_stack(&mut self.undo_stack, MAX_UNDO_BYTES);
         self.redo_stack.clear();
         self.last_typing_undo = None;
     }
@@ -328,6 +337,7 @@ impl Editor {
             cursor: self.cursor,
             selection: self.selection.clone(),
         });
+        trim_undo_stack(&mut self.redo_stack, MAX_UNDO_BYTES);
         self.restore_snapshot(prev);
         true
     }
@@ -341,6 +351,7 @@ impl Editor {
             cursor: self.cursor,
             selection: self.selection.clone(),
         });
+        trim_undo_stack(&mut self.undo_stack, MAX_UNDO_BYTES);
         self.restore_snapshot(next);
         true
     }
@@ -1245,9 +1256,7 @@ impl Editor {
                                 cursor: prev_cursor,
                                 selection: prev_sel,
                             });
-                            if self.undo_stack.len() > MAX_UNDO_ENTRIES {
-                                self.undo_stack.remove(0);
-                            }
+                            trim_undo_stack(&mut self.undo_stack, MAX_UNDO_BYTES);
                         }
                         self.redo_stack.clear();
                         self.last_typing_undo = Some(std::time::Instant::now());
@@ -1880,5 +1889,38 @@ mod tests {
         assert_eq!(ed.text, "SELECT a, a");
         frame(&ctx, &mut ed, vec![key(Key::Z, Key::Z, true, Modifiers::COMMAND | Modifiers::SHIFT)]);
         assert_eq!(ed.text, "SELECT b, a");
+    }
+
+    #[test]
+    fn undo_stack_evicts_oldest_snapshots_over_byte_budget() {
+        let chunk = 5 * 1024 * 1024;
+        let mut ed = Editor::new(egui::Id::new("undo-bytes"), "a".repeat(chunk), Dialect::Postgres);
+        ed.set_text("b".repeat(chunk));
+        ed.set_text("c".repeat(chunk));
+        ed.set_text("d".repeat(chunk));
+        ed.set_text("e".repeat(chunk));
+
+        // 4 snapshots of 5 MiB would be 20 MiB > 16 MiB, so the oldest ("a") is evicted
+        assert_eq!(ed.undo_stack.len(), 3);
+        let total_bytes: usize = ed.undo_stack.iter().map(|e| e.text.len()).sum();
+        assert!(total_bytes <= MAX_UNDO_BYTES);
+        assert!(ed.undo());
+        assert!(ed.text.starts_with('d'));
+        assert!(ed.undo());
+        assert!(ed.text.starts_with('c'));
+        assert!(ed.undo());
+        assert!(ed.text.starts_with('b'));
+        assert!(!ed.undo());
+
+        // A single snapshot larger than MAX_UNDO_BYTES is still kept so undo works
+        let mut big = Editor::new(
+            egui::Id::new("undo-single-big"),
+            "x".repeat(MAX_UNDO_BYTES + 1024),
+            Dialect::Postgres,
+        );
+        big.set_text("small".into());
+        assert_eq!(big.undo_stack.len(), 1);
+        assert!(big.undo());
+        assert_eq!(big.text.len(), MAX_UNDO_BYTES + 1024);
     }
 }

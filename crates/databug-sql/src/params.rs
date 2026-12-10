@@ -45,6 +45,7 @@ pub fn find_param_occurrences(sql: &str, dialect: Dialect) -> Vec<ParamOccurrenc
 
     let mut declared: HashSet<String> = HashSet::new();
     let mut exec_named_args: HashSet<usize> = HashSet::new();
+    let mut prepare_dollar_params: HashSet<usize> = HashSet::new();
 
     let mut in_declare = false;
     let mut expect_declare_var = false;
@@ -55,6 +56,10 @@ pub fn find_param_occurrences(sql: &str, dialect: Dialect) -> Vec<ParamOccurrenc
 
     let mut in_exec = false;
     let mut exec_paren: usize = 0;
+
+    let mut in_prepare_header = false;
+    let mut prepare_paren: usize = 0;
+    let mut in_prepare_body = false;
 
     for (k, &tok_idx) in nt.iter().enumerate() {
         let tok = &tokens[tok_idx];
@@ -142,6 +147,33 @@ pub fn find_param_occurrences(sql: &str, dialect: Dialect) -> Vec<ParamOccurrenc
                 exec_paren = 0;
             }
         }
+
+        if dialect == Dialect::Postgres {
+            if in_prepare_header {
+                if text == "(" {
+                    prepare_paren += 1;
+                } else if text == ")" {
+                    prepare_paren = prepare_paren.saturating_sub(1);
+                } else if prepare_paren == 0 && text == ";" {
+                    in_prepare_header = false;
+                } else if prepare_paren == 0 && tok.is_kw(sql, "AS") {
+                    in_prepare_header = false;
+                    in_prepare_body = true;
+                }
+            } else if in_prepare_body {
+                if text == ";" {
+                    in_prepare_body = false;
+                } else if tok.kind == TokKind::Param && text.starts_with('$') {
+                    prepare_dollar_params.insert(tok_idx);
+                }
+            } else if matches!(tok.kind, TokKind::Keyword | TokKind::Ident)
+                && text.eq_ignore_ascii_case("PREPARE")
+                && (k == 0 || tokens[nt[k - 1]].text(sql) == ";")
+            {
+                in_prepare_header = true;
+                prepare_paren = 0;
+            }
+        }
     }
 
     let bytes = sql.as_bytes();
@@ -192,6 +224,9 @@ pub fn find_param_occurrences(sql: &str, dialect: Dialect) -> Vec<ParamOccurrenc
             if declared.contains(&text.to_ascii_lowercase()) || exec_named_args.contains(&idx) {
                 continue;
             }
+        }
+        if text.starts_with('$') && prepare_dollar_params.contains(&idx) {
+            continue;
         }
         out.push(ParamOccurrence {
             name: text.to_string(),
@@ -290,10 +325,10 @@ pub fn format_param_value(raw: &str, dialect: Dialect) -> String {
         return "NULL".to_string();
     }
     if trimmed.eq_ignore_ascii_case("true") {
-        return "TRUE".to_string();
+        return if dialect == Dialect::MsSql { "1" } else { "TRUE" }.to_string();
     }
     if trimmed.eq_ignore_ascii_case("false") {
-        return "FALSE".to_string();
+        return if dialect == Dialect::MsSql { "0" } else { "FALSE" }.to_string();
     }
     if is_sql_number(trimmed) {
         return trimmed.to_string();
@@ -455,6 +490,46 @@ mod tests {
         assert_eq!(
             substitute_params(sql, Dialect::MySql, &values),
             r"SELECT 'C:\\tmp\\o''connor'"
+        );
+    }
+
+    #[test]
+    fn ignores_dollar_params_inside_postgres_prepare() {
+        assert!(
+            find_params("PREPARE p (int) AS SELECT * FROM t WHERE id = $1", Dialect::Postgres)
+                .is_empty()
+        );
+        assert!(
+            find_params(
+                "PREPARE p (int, numeric(10, 2)) AS SELECT * FROM t WHERE id = $1 AND amt = $2;",
+                Dialect::Postgres
+            )
+            .is_empty()
+        );
+        assert!(
+            find_params("PREPARE p AS SELECT * FROM t WHERE id = $1", Dialect::Postgres).is_empty()
+        );
+        assert_eq!(
+            find_params(
+                "PREPARE p (int) AS SELECT * FROM t WHERE id = $1; SELECT * FROM t WHERE id = $1",
+                Dialect::Postgres
+            ),
+            vec!["$1"]
+        );
+    }
+
+    #[test]
+    fn formats_mssql_booleans_as_bit_literals() {
+        assert_eq!(format_param_value("true", Dialect::MsSql), "1");
+        assert_eq!(format_param_value("FALSE", Dialect::MsSql), "0");
+        let sql = "SELECT * FROM users WHERE active = @active AND archived = @archived";
+        let values = HashMap::from([
+            ("@active".into(), "true".into()),
+            ("@archived".into(), "false".into()),
+        ]);
+        assert_eq!(
+            substitute_params(sql, Dialect::MsSql, &values),
+            "SELECT * FROM users WHERE active = 1 AND archived = 0"
         );
     }
 }

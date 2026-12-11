@@ -91,8 +91,8 @@ pub(crate) fn flux_tables(csv: &str) -> Vec<(Vec<String>, Vec<Vec<String>>)> {
 
 impl InfluxConn {
     pub async fn connect(cfg: &ConnectionConfig, password: &str) -> anyhow::Result<Self> {
-        let http = crate::http::client()?;
-        let base = crate::http::base_url(cfg);
+        let http = crate::http::client(cfg)?;
+        let base = crate::http::negotiate_base_url(&http, cfg).await;
         // /ping needs no sign-in and reports the version
         let ping = http.get(format!("{base}/ping")).send().await?;
         let major = ping.headers().get("X-Influxdb-Version").and_then(|v| v.to_str().ok()).map(major_version).unwrap_or(2);

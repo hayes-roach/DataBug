@@ -50,6 +50,11 @@ impl ConnDialog {
         if tls_on_or_off(kind) && self.cfg.ssl == SslMode::Prefer {
             self.cfg.ssl = SslMode::Disable;
         }
+        if (self.cfg.ssl == SslMode::VerifyCa && !kind.supports_tls_verify_ca())
+            || (self.cfg.ssl == SslMode::VerifyFull && !kind.supports_tls_verify_full())
+        {
+            self.cfg.ssl = SslMode::Require;
+        }
         self.test = None;
     }
 
@@ -250,11 +255,44 @@ impl ConnDialog {
                                     ui.selectable_value(&mut self.cfg.ssl, SslMode::Prefer, "Prefer");
                                 }
                                 ui.selectable_value(&mut self.cfg.ssl, SslMode::Require, "Require");
-                                if kind == DbKind::MsSql {
-                                    crate::theme::checkbox(ui, p, &mut self.cfg.trust_server_cert, "Trust server certificate");
+                                if kind.supports_tls_verify_ca() {
+                                    ui.selectable_value(&mut self.cfg.ssl, SslMode::VerifyCa, "Verify CA");
+                                }
+                                if kind.supports_tls_verify_full() {
+                                    ui.selectable_value(&mut self.cfg.ssl, SslMode::VerifyFull, "Verify Full");
                                 }
                             });
                             ui.end_row();
+                            if kind == DbKind::MsSql && !self.cfg.ssl.verifies_ca() {
+                                ui.label("");
+                                crate::theme::checkbox(ui, p, &mut self.cfg.trust_server_cert, "Trust server certificate");
+                                ui.end_row();
+                            }
+                            if self.cfg.ssl.verifies_ca() || (kind == DbKind::MsSql && self.cfg.ssl.requires_tls() && !self.cfg.trust_server_cert) {
+                                field(ui, "CA certificate");
+                                field_row(ui, |ui| {
+                                    let mut ca = self.cfg.ca_cert_path.clone().unwrap_or_default();
+                                    let ca_hint = if self.cfg.ssl == SslMode::VerifyCa {
+                                        "Required PEM file (only this CA will be trusted)"
+                                    } else {
+                                        "Optional PEM file (system roots if empty)"
+                                    };
+                                    if input(ui, p, egui::TextEdit::singleline(&mut ca).hint_text(ca_hint), 296.0).changed() {
+                                        self.cfg.ca_cert_path = (!ca.trim().is_empty()).then_some(ca);
+                                    }
+                                    ui.add_space(6.0);
+                                    if ui.add(egui::Button::new("Browse…").min_size(egui::vec2(76.0, FIELD_H))).clicked() {
+                                        if let Some(f) = rfd::FileDialog::new()
+                                            .add_filter("Certificates", &["pem", "crt", "cer"])
+                                            .add_filter("All files", &["*"])
+                                            .pick_file()
+                                        {
+                                            self.cfg.ca_cert_path = Some(f.display().to_string());
+                                        }
+                                    }
+                                });
+                                ui.end_row();
+                            }
                             self.ssh_rows(ui, p);
                         }
                     }
@@ -475,6 +513,12 @@ impl ConnDialog {
                 return Some("Choose the SSH private key file".into());
             }
         }
+        if !self.cfg.kind.is_file_based()
+            && self.cfg.ssl == SslMode::VerifyCa
+            && self.cfg.ca_cert_path.as_deref().map(str::trim).unwrap_or("").is_empty()
+        {
+            return Some("Choose a CA certificate file for Verify CA mode".into());
+        }
         match self.cfg.kind {
             DbKind::Sqlite if self.cfg.path.trim().is_empty() => Some("Choose a database file".into()),
             DbKind::DuckDb if self.cfg.path.trim().is_empty() => Some("Choose a database file, or enter :memory:".into()),
@@ -501,10 +545,10 @@ impl ConnDialog {
     }
 }
 
-/// Engines whose servers listen for either TLS or plain text: DataBug signs
-/// in once, so they offer Off / Require without Prefer.
+/// Engines whose servers listen for either TLS or plain text without an
+/// automatic plaintext fallback: offer Off / Require / Verify without Prefer.
 fn tls_on_or_off(kind: DbKind) -> bool {
-    matches!(kind, DbKind::Cassandra | DbKind::CouchDb | DbKind::InfluxDb | DbKind::ClickHouse | DbKind::Oracle | DbKind::Db2 | DbKind::Spark | DbKind::Redis)
+    matches!(kind, DbKind::Cassandra | DbKind::Oracle | DbKind::Db2 | DbKind::Spark)
 }
 
 /// Engines with an optional URI that replaces host and port, with its hint.

@@ -81,7 +81,9 @@ pub(crate) fn find_body(calls: &[MongoCall], max: usize) -> anyhow::Result<(Valu
 
 impl CouchConn {
     pub async fn connect(cfg: &ConnectionConfig, password: &str) -> anyhow::Result<Self> {
-        let conn = CouchConn { http: crate::http::client()?, base: crate::http::base_url(cfg), user: cfg.user.clone(), password: password.to_string(), database: cfg.database.trim().to_string() };
+        let http = crate::http::client(cfg)?;
+        let base = crate::http::negotiate_base_url(&http, cfg).await;
+        let conn = CouchConn { http, base, user: cfg.user.clone(), password: password.to_string(), database: cfg.database.trim().to_string() };
         // One request that checks both that this is CouchDB and the sign-in.
         let info: Value = check(conn.req(reqwest::Method::GET, "/_session").send().await?).await?.json().await?;
         if !conn.user.is_empty() && info.pointer("/userCtx/name").map(|n| n.is_null()).unwrap_or(true) {

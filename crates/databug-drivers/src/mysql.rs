@@ -59,24 +59,63 @@ pub(crate) fn value_text(v: &Value, out: &mut String) {
     }
 }
 
+fn build_ssl_opts(cfg: &ConnectionConfig) -> anyhow::Result<Option<SslOpts>> {
+    let mut ssl = match cfg.ssl {
+        SslMode::Disable => return Ok(None),
+        SslMode::Prefer | SslMode::Require => SslOpts::default().with_danger_accept_invalid_certs(true),
+        SslMode::VerifyCa => {
+            let ca_path = crate::tls::require_ca_cert_path(cfg.ca_cert_path.as_deref())?;
+            let _ = crate::tls::load_ca_certs(ca_path)?;
+            SslOpts::default()
+                .with_danger_skip_domain_validation(true)
+                .with_disable_built_in_roots(true)
+                .with_root_certs(vec![std::path::PathBuf::from(ca_path).into()])
+        }
+        SslMode::VerifyFull => {
+            let mut opts = SslOpts::default();
+            if let Some(ca_path) = cfg.ca_cert_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                let _ = crate::tls::load_ca_certs(ca_path)?;
+                opts = opts.with_root_certs(vec![std::path::PathBuf::from(ca_path).into()]);
+            }
+            opts
+        }
+    };
+    if let Some(sni) = cfg.tls_server_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        ssl = ssl.with_danger_tls_hostname_override(Some(sni.to_string()));
+    }
+    Ok(Some(ssl))
+}
+
 impl MyConn {
     pub async fn connect(cfg: &ConnectionConfig, password: &str) -> anyhow::Result<Self> {
-        let mut b = OptsBuilder::default()
+        let mut base = OptsBuilder::default()
             .ip_or_hostname(cfg.host.clone())
             .tcp_port(cfg.port)
             .user(Some(cfg.user.clone()))
             .prefer_socket(false);
         if !password.is_empty() {
-            b = b.pass(Some(password.to_string()));
+            base = base.pass(Some(password.to_string()));
         }
         if !cfg.database.is_empty() {
-            b = b.db_name(Some(cfg.database.clone()));
+            base = base.db_name(Some(cfg.database.clone()));
         }
-        if cfg.ssl == SslMode::Require {
-            b = b.ssl_opts(Some(SslOpts::default().with_danger_accept_invalid_certs(true)));
-        }
-        let opts: Opts = b.into();
-        let mut conn = Conn::new(opts.clone()).await.map_err(my_error)?;
+        let ssl_opts = build_ssl_opts(cfg)?;
+        let (mut conn, opts) = if cfg.ssl == SslMode::Prefer {
+            let tls_opts: Opts = base.clone().ssl_opts(ssl_opts).into();
+            match Conn::new(tls_opts.clone()).await {
+                Ok(c) => (c, tls_opts),
+                Err(mysql_async::Error::Driver(mysql_async::DriverError::NoClientSslFlagFromServer)) => {
+                    let plain_opts: Opts = base.ssl_opts(None::<SslOpts>).into();
+                    let c = Conn::new(plain_opts.clone()).await.map_err(my_error)?;
+                    (c, plain_opts)
+                }
+                Err(e) => return Err(my_error(e)),
+            }
+        } else {
+            let opts: Opts = base.ssl_opts(ssl_opts).into();
+            let c = Conn::new(opts.clone()).await.map_err(my_error)?;
+            (c, opts)
+        };
         if cfg.read_only {
             conn.query_drop("SET SESSION TRANSACTION READ ONLY").await.map_err(my_error)?;
         }
@@ -260,5 +299,66 @@ impl DbConnection for MyConn {
         let root = plan::from_generic_json(&raw);
         let pretty = serde_json::from_str::<serde_json::Value>(&raw).ok().and_then(|v| serde_json::to_string_pretty(&v).ok()).unwrap_or(raw);
         Ok(Plan { root, raw: pretty, format: "json" })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use databug_core::DbKind;
+
+    #[test]
+    fn ssl_opts_respect_mode_and_sni() {
+        let mut cfg = ConnectionConfig::new(DbKind::MySql);
+        cfg.host = "mysql.prod.example.com".into();
+
+        cfg.ssl = SslMode::Disable;
+        assert!(build_ssl_opts(&cfg).unwrap().is_none());
+
+        cfg.ssl = SslMode::Prefer;
+        let opts = build_ssl_opts(&cfg).unwrap().unwrap();
+        assert!(opts.accept_invalid_certs());
+
+        cfg.ssl = SslMode::Require;
+        let opts = build_ssl_opts(&cfg).unwrap().unwrap();
+        assert!(opts.accept_invalid_certs());
+
+        cfg.ssl = SslMode::VerifyCa;
+        assert!(build_ssl_opts(&cfg).is_err(), "VerifyCa without custom CA must fail");
+
+        let ca_path = std::env::temp_dir().join(format!("databug-mysql-ca-{}.pem", std::process::id()));
+        std::fs::write(
+            &ca_path,
+            "-----BEGIN CERTIFICATE-----\n\
+MIIBajCCARCgAwIBAgIUMVd/SdzDwQjV2VhUr87tTeydb+EwCgYIKoZIzj0EAwIw\n\
+GjEYMBYGA1UEAwwPRGF0YUJ1ZyBUZXN0IENBMCAXDTI2MTIwOTE5MDYwMFoYDzIx\n\
+MjYxMTE1MTkwNjAwWjAaMRgwFgYDVQQDDA9EYXRhQnVnIFRlc3QgQ0EwWTATBgcq\n\
+hkjOPQIBBggqhkjOPQMBBwNCAAQguQ6kdTbaMxdBU1iJpqVFd6YQ44K5XL4pMByf\n\
+U9vTiSAeJjfRocSy97IhoxoY0AK/bTvo/N3nfUoq+vAWH9T2ozIwMDAdBgNVHQ4E\n\
+FgQUmzahsb/rxy2TBCmzNy6L5ucES+gwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjO\n\
+PQQDAgNIADBFAiAsTKryPNO81E7H0NJWKSV7qaYsJlPuO4mEA5eVYdQpeAIhAMYV\n\
+1cRLsY5fNqkUBkGbwbZVkBjfK042w5ttsrFY4XVV\n\
+-----END CERTIFICATE-----\n",
+        )
+        .unwrap();
+        cfg.ca_cert_path = Some(ca_path.to_str().unwrap().into());
+        let opts = build_ssl_opts(&cfg).unwrap().unwrap();
+        assert!(!opts.accept_invalid_certs());
+        assert!(opts.skip_domain_validation());
+        assert!(opts.disable_built_in_roots());
+        assert_eq!(opts.root_certs().len(), 1);
+        let _ = std::fs::remove_file(&ca_path);
+        cfg.ca_cert_path = None;
+
+        cfg.ssl = SslMode::VerifyFull;
+        let tunneled = crate::tunneled_config(&cfg, 33060);
+        let opts = build_ssl_opts(&tunneled).unwrap().unwrap();
+        assert!(!opts.accept_invalid_certs());
+        assert!(!opts.skip_domain_validation());
+        assert!(!opts.disable_built_in_roots());
+        assert_eq!(opts.tls_hostname_override(), Some("mysql.prod.example.com"));
+
+        cfg.ca_cert_path = Some("/nonexistent/databug-mysql-ca.pem".into());
+        assert!(build_ssl_opts(&cfg).is_err());
     }
 }

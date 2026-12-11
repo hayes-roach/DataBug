@@ -256,6 +256,21 @@ pub fn available() -> Vec<DbKind> {
     .collect()
 }
 
+/// Rewrite a connection config to dial the local SSH tunnel endpoint while
+/// preserving the original remote host for TLS SNI / hostname verification.
+pub(crate) fn tunneled_config(cfg: &ConnectionConfig, local_port: u16) -> ConnectionConfig {
+    let mut local = cfg.clone();
+    if local.tls_server_name.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_none() {
+        let orig_host = cfg.host.trim();
+        if !orig_host.is_empty() {
+            local.tls_server_name = Some(orig_host.to_string());
+        }
+    }
+    local.host = "127.0.0.1".into();
+    local.port = local_port;
+    local
+}
+
 /// Open a connection, through its SSH tunnel when it has one: `ssh_secret`
 /// is the SSH password or key passphrase. Must be called inside a Tokio
 /// runtime.
@@ -266,9 +281,7 @@ pub async fn connect_with(cfg: &ConnectionConfig, password: Option<&str>, ssh_se
             anyhow::bail!("A MongoDB connection string can't go through an SSH tunnel: enter the host and port instead");
         }
         let tunnel = ssh::open(cfg, ssh_secret).await?;
-        let mut local = cfg.clone();
-        local.host = "127.0.0.1".into();
-        local.port = tunnel.port;
+        let local = tunneled_config(cfg, tunnel.port);
         let inner = connect(&local, password).await?;
         return Ok(Box::new(ssh::Tunneled { inner, _tunnel: tunnel }));
     }
@@ -603,5 +616,26 @@ mod tests {
         #[cfg(not(feature = "oracle"))]
         assert!(!a.contains(&DbKind::Oracle));
         let _ = a;
+    }
+
+    #[test]
+    fn tunneled_config_preserves_tls_sni_hostname() {
+        let mut cfg = ConnectionConfig::new(DbKind::Postgres);
+        cfg.host = "db.prod.example.com".into();
+        cfg.port = 5432;
+        cfg.ssl = databug_core::SslMode::VerifyFull;
+
+        let local = tunneled_config(&cfg, 49152);
+        assert_eq!(local.host, "127.0.0.1");
+        assert_eq!(local.port, 49152);
+        assert_eq!(local.tls_server_name.as_deref(), Some("db.prod.example.com"));
+        assert_eq!(local.effective_tls_server_name(), "db.prod.example.com");
+
+        // Re-tunneling or an already-set tls_server_name must not be overwritten with 127.0.0.1.
+        let local2 = tunneled_config(&local, 49153);
+        assert_eq!(local2.host, "127.0.0.1");
+        assert_eq!(local2.port, 49153);
+        assert_eq!(local2.tls_server_name.as_deref(), Some("db.prod.example.com"));
+        assert_eq!(local2.effective_tls_server_name(), "db.prod.example.com");
     }
 }

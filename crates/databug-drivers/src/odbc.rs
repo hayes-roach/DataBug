@@ -6,7 +6,7 @@
 use crate::infoschema::{group_foreign_keys, group_indexes};
 use crate::{build_catalog, cell, collect, collect_named, plan_text_rows, scalar, tx_command, Batcher, Canceller, DbConnection, ExecOptions, Extras, Sink, SourceRef, TxCommand};
 use async_trait::async_trait;
-use databug_core::{Capabilities, Catalog, ColumnInfo, ColumnMeta, ConnectionConfig, DbKind, DbObject, Dialect, ObjectKind, Plan, QueryEvent, SchemaInfo, SslMode, TableInfo};
+use databug_core::{Capabilities, Catalog, ColumnInfo, ColumnMeta, ConnectionConfig, DbKind, DbObject, Dialect, ObjectKind, Plan, QueryEvent, SchemaInfo, TableInfo};
 use odbc_api::buffers::TextRowSet;
 use odbc_api::{ConnectionOptions, Cursor, ResultSetMetadata};
 use std::sync::{Arc, Mutex};
@@ -42,7 +42,7 @@ pub(crate) fn connection_string(cfg: &ConnectionConfig, password: &str) -> Strin
         parts.push(format!("PORT={}", cfg.port));
         parts.push("PROTOCOL=TCPIP".into());
         parts.push(format!("DATABASE={}", odbc_value(cfg.database.trim())));
-        if cfg.ssl == SslMode::Require {
+        if cfg.ssl.requires_tls() {
             parts.push("SECURITY=SSL".into());
         }
     } else {
@@ -56,7 +56,7 @@ pub(crate) fn connection_string(cfg: &ConnectionConfig, password: &str) -> Strin
         if !cfg.database.trim().is_empty() {
             parts.push(format!("Schema={}", odbc_value(cfg.database.trim())));
         }
-        if cfg.ssl == SslMode::Require {
+        if cfg.ssl.requires_tls() {
             parts.push("SSL=1".into());
         }
     }

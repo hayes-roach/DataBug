@@ -6,6 +6,8 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-11
+
 ### Added
 
 - Open and save local `.sql` files from a query console (Open .sql, Save, Save as); a file opened with no console open starts without a connection until you pick one

@@ -107,7 +107,7 @@ pub fn rename_references(src: &str, d: Dialect, target: &RenameTarget, new_name:
         let toks = significant(&tokenize(stmt, d));
         let refs = table_refs(stmt, d);
         let is = |t: &Token, w: &str| t.is_name() && unquote(t.text(stmt)).eq_ignore_ascii_case(w);
-        let dot_before = |i: usize| i >= 1 && toks[i - 1].is_punct(stmt, ".");
+        let dot_before = |i: usize| i >= 2 && toks[i - 1].is_punct(stmt, ".");
         let dot_after = |i: usize| toks.get(i + 1).map(|t| t.is_punct(stmt, ".")).unwrap_or(false);
         let schema_matches = |r: &TableRef, s: &Option<String>| match (s, &r.schema) {
             (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
@@ -242,5 +242,19 @@ mod tests {
         let (out, n) = rename_references(view, Dialect::Postgres, &t, "amount", Some(&cat()));
         assert_eq!(n, 1);
         assert!(out.contains("sum(o.amount) AS total"));
+    }
+
+    #[test]
+    fn leading_dot_does_not_underflow() {
+        let sql = ".total FROM orders";
+        let t = RenameTarget::Column { schema: None, table: "orders".into(), column: "total".into() };
+        let (out, n) = rename_references(sql, Dialect::Postgres, &t, "amount", Some(&cat()));
+        assert_eq!(n, 1);
+        assert_eq!(out, ".amount FROM orders");
+
+        let alias_target = RenameTarget::Alias { statement: 0..sql.len(), alias: "total".into() };
+        let (out_a, n_a) = rename_references(sql, Dialect::Postgres, &alias_target, "amount", None);
+        assert_eq!(n_a, 1);
+        assert_eq!(out_a, ".amount FROM orders");
     }
 }

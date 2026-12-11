@@ -174,9 +174,16 @@ pub fn drop_foreign_key(d: Dialect, schema: &str, table: &str, fk: &ForeignKey) 
     }
 }
 
+fn mssql_part(s: &str) -> String {
+    format!("[{}]", s.replace(']', "]]"))
+}
+
 pub fn rename_table(d: Dialect, schema: &str, from: &str, to: &str) -> Stmt {
     match d {
-        Dialect::MsSql => Stmt::new(format!("EXEC sp_rename {}, {}", d.quote_literal(&format!("{schema}.{from}")), d.quote_literal(to))),
+        Dialect::MsSql => {
+            let target = if schema.is_empty() { mssql_part(from) } else { format!("{}.{}", mssql_part(schema), mssql_part(from)) };
+            Stmt::new(format!("EXEC sp_rename {}, {}", d.quote_literal(&target), d.quote_literal(to)))
+        }
         Dialect::MySql | Dialect::ClickHouse => Stmt::new(format!("RENAME TABLE {} TO {}", qualified(d, schema, from), qualified(d, schema, to))),
         _ => Stmt::new(format!("ALTER TABLE {} RENAME TO {}", qualified(d, schema, from), d.quote_ident(to))),
     }
@@ -184,7 +191,14 @@ pub fn rename_table(d: Dialect, schema: &str, from: &str, to: &str) -> Stmt {
 
 pub fn rename_column(d: Dialect, schema: &str, table: &str, from: &str, to: &str, def: Option<&ColumnInfo>) -> Stmt {
     match d {
-        Dialect::MsSql => Stmt::new(format!("EXEC sp_rename {}, {}, 'COLUMN'", d.quote_literal(&format!("{schema}.{table}.{from}")), d.quote_literal(to))),
+        Dialect::MsSql => {
+            let target = if schema.is_empty() {
+                format!("{}.{}", mssql_part(table), mssql_part(from))
+            } else {
+                format!("{}.{}.{}", mssql_part(schema), mssql_part(table), mssql_part(from))
+            };
+            Stmt::new(format!("EXEC sp_rename {}, {}, 'COLUMN'", d.quote_literal(&target), d.quote_literal(to)))
+        }
         // CHANGE COLUMN works on MySQL 5.7 and MariaDB as well as 8.0
         Dialect::MySql => match def {
             Some(c) => {
@@ -265,6 +279,7 @@ pub fn alter_table(d: Dialect, schema: &str, old: &TableInfo, new_name: &str, ed
                 out.push(Stmt::new(format!("ALTER TABLE {q} DROP CONSTRAINT {}", d.quote_ident(&name))));
             }
             Dialect::MySql => out.push(Stmt::new(format!("ALTER TABLE {q} DROP PRIMARY KEY"))),
+            Dialect::ClickHouse => {}
             _ => needs_rebuild = true,
         }
     }
@@ -310,6 +325,16 @@ pub fn alter_table(d: Dialect, schema: &str, old: &TableInfo, new_name: &str, ed
                     }
                     continue;
                 }
+                if d == Dialect::ClickHouse {
+                    if renamed {
+                        out.push(rename_column(d, schema, &old.name, orig, &c.name, None));
+                    }
+                    if type_changed || null_changed || default_changed {
+                        let def = column_def(d, c, false);
+                        out.push(Stmt::new(format!("ALTER TABLE {q} MODIFY COLUMN {def}")));
+                    }
+                    continue;
+                }
                 let name = d.quote_ident(&c.name);
                 if renamed {
                     out.push(rename_column(d, schema, &old.name, orig, &c.name, None));
@@ -350,6 +375,7 @@ pub fn alter_table(d: Dialect, schema: &str, old: &TableInfo, new_name: &str, ed
     if pk_changed && !new_pk.is_empty() && !needs_rebuild {
         match d {
             Dialect::Sqlite => needs_rebuild = true,
+            Dialect::ClickHouse => {}
             Dialect::MySql => out.push(Stmt::new(format!("ALTER TABLE {q} ADD PRIMARY KEY ({})", idents(d, &new_pk)))),
             _ => out.push(Stmt::new(format!("ALTER TABLE {q} ADD CONSTRAINT {} PRIMARY KEY ({})", d.quote_ident(&format!("{}_pkey", new_name)), idents(d, &new_pk)))),
         }
@@ -391,13 +417,15 @@ fn sqlite_rebuild(schema: &str, old: &TableInfo, new_name: &str, edits: &[Column
     let mut out = vec![Stmt { sql: "PRAGMA foreign_keys = OFF".into(), note: Some(format!("SQLite can't make these changes in place, so {} is rebuilt: create a new table, copy the rows, swap it in.", old.name)) }];
     out.push(Stmt::new("BEGIN"));
     out.extend(create_table(d, schema, &TableInfo { indexes: vec![], ..t }));
-    out.push(Stmt::new(format!(
-        "INSERT INTO {} ({}) SELECT {} FROM {}",
-        qualified(d, schema, &tmp),
-        copy.iter().map(|c| d.quote_ident(c.1)).collect::<Vec<_>>().join(", "),
-        copy.iter().map(|c| d.quote_ident(c.0)).collect::<Vec<_>>().join(", "),
-        qualified(d, schema, &old.name)
-    )));
+    if !copy.is_empty() {
+        out.push(Stmt::new(format!(
+            "INSERT INTO {} ({}) SELECT {} FROM {}",
+            qualified(d, schema, &tmp),
+            copy.iter().map(|c| d.quote_ident(c.1)).collect::<Vec<_>>().join(", "),
+            copy.iter().map(|c| d.quote_ident(c.0)).collect::<Vec<_>>().join(", "),
+            qualified(d, schema, &old.name)
+        )));
+    }
     out.push(Stmt::new(format!("DROP TABLE {}", qualified(d, schema, &old.name))));
     out.push(Stmt::new(format!("ALTER TABLE {} RENAME TO {}", qualified(d, schema, &tmp), d.quote_ident(new_name))));
     for idx in indexes.iter().filter(|i| !i.primary) {
@@ -413,7 +441,7 @@ pub fn insert_batches(d: Dialect, target: &str, columns: &[String], numeric: &[b
     let cols = idents(d, columns);
     let lit = |v: &Option<String>, num: bool| match v {
         None => "NULL".to_string(),
-        Some(s) if num && s.trim().parse::<f64>().is_ok() => s.trim().to_string(),
+        Some(s) if num && s.trim().parse::<f64>().is_ok_and(|v| v.is_finite()) => s.trim().to_string(),
         Some(s) => d.quote_literal(s),
     };
     rows.chunks(batch.clamp(1, 1000))
@@ -587,8 +615,45 @@ mod tests {
         let mut e = edits(&t);
         e[1].column.name = "title".into();
         let s = alter_table(Dialect::MsSql, "dbo", &t, "products", &e, &t.indexes, &[]);
-        assert_eq!(s[0].sql, "EXEC sp_rename N'dbo.items.name', N'title', 'COLUMN'");
-        assert_eq!(s[1].sql, "EXEC sp_rename N'dbo.items', N'products'");
+        assert_eq!(s[0].sql, "EXEC sp_rename N'[dbo].[items].[name]', N'title', 'COLUMN'");
+        assert_eq!(s[1].sql, "EXEC sp_rename N'[dbo].[items]', N'products'");
+
+        let special = rename_column(Dialect::MsSql, "my]s", "order", "col]1", "new_col", None);
+        assert_eq!(special.sql, "EXEC sp_rename N'[my]]s].[order].[col]]1]', N'new_col', 'COLUMN'");
+    }
+
+    #[test]
+    fn alter_clickhouse_uses_modify_column_and_avoids_rebuild() {
+        let t = table();
+        let mut e = edits(&t);
+        e[0].column.primary_key = false;
+        e[1].column.name = "title".into();
+        e[2].column.data_type = "Int64".into();
+        e[2].column.nullable = true;
+        e[2].column.default = Some("0".into());
+        let s = alter_table(Dialect::ClickHouse, "analytics", &t, "items", &e, &t.indexes, &[]);
+        let sql: Vec<&str> = s.iter().map(|x| x.sql.as_str()).collect();
+        assert_eq!(
+            sql,
+            vec![
+                "ALTER TABLE analytics.items RENAME COLUMN name TO title",
+                "ALTER TABLE analytics.items MODIFY COLUMN qty Nullable(Int64) DEFAULT 0",
+            ]
+        );
+    }
+
+    #[test]
+    fn sqlite_rebuild_skips_insert_when_no_columns_copied() {
+        let t = table();
+        let mut e = edits(&t);
+        for item in &mut e {
+            item.dropped = true;
+        }
+        e.push(ColumnEdit { original: None, column: col("fresh", "integer", false, true), dropped: false });
+        let s = alter_table(Dialect::Sqlite, "main", &t, "items", &e, &[], &[]);
+        let all = script(Dialect::Sqlite, &s);
+        assert!(all.contains("CREATE TABLE items__databug_new"), "{all}");
+        assert!(!all.contains("INSERT INTO"), "{all}");
     }
 
     #[test]
@@ -629,6 +694,15 @@ mod tests {
         let rows = vec![vec![Some("1".into()), Some("it's".into())], vec![Some("2".into()), None]];
         let s = insert_batches(Dialect::Postgres, "t", &["id".into(), "name".into()], &[true, false], &rows, 500);
         assert_eq!(s, vec!["INSERT INTO t (id, name) VALUES\n(1, 'it''s'),\n(2, NULL)"]);
+
+        let non_finite = vec![
+            vec![Some("NaN".into())],
+            vec![Some("inf".into())],
+            vec![Some("-inf".into())],
+            vec![Some("3.5".into())],
+        ];
+        let nf = insert_batches(Dialect::Postgres, "t", &["v".into()], &[true], &non_finite, 500);
+        assert_eq!(nf, vec!["INSERT INTO t (v) VALUES\n('NaN'),\n('inf'),\n('-inf'),\n(3.5)"]);
     }
 
     #[test]

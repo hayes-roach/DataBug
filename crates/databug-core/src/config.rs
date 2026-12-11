@@ -239,6 +239,43 @@ pub enum Dialect {
     ClickHouse,
 }
 
+const RESERVED_SQL_KEYWORDS: &[&str] = &[
+    "ADD", "ALL", "ALTER", "AND", "ANY", "AS", "ASC", "AUTHORIZATION",
+    "BETWEEN", "BY",
+    "CASCADE", "CASE", "CAST", "CHECK", "COLLATE", "COLUMN", "COMMIT", "CONSTRAINT", "CREATE", "CROSS", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP", "CURRENT_USER",
+    "DATABASE", "DEFAULT", "DELETE", "DESC", "DISTINCT", "DROP",
+    "ELSE", "END", "ESCAPE", "EXCEPT", "EXEC", "EXECUTE", "EXISTS", "EXPLAIN",
+    "FALSE", "FETCH", "FOR", "FOREIGN", "FROM", "FULL", "FUNCTION",
+    "GRANT", "GROUP",
+    "HAVING",
+    "IF", "ILIKE", "IN", "INDEX", "INNER", "INSERT", "INTERSECT", "INTO", "IS",
+    "JOIN",
+    "KEY",
+    "LATERAL", "LEADING", "LEFT", "LIKE", "LIMIT", "LOCALTIME", "LOCALTIMESTAMP",
+    "MERGE",
+    "NATURAL", "NOT", "NULL",
+    "OFFSET", "ON", "ONLY", "OR", "ORDER", "OUTER", "OVER",
+    "PARTITION", "PRIMARY", "PROCEDURE",
+    "REFERENCES", "RENAME", "REPLACE", "RETURNING", "REVOKE", "RIGHT", "ROLLBACK", "ROW", "ROWS",
+    "SCHEMA", "SELECT", "SESSION_USER", "SET", "SOME", "SYMMETRIC",
+    "TABLE", "THEN", "TO", "TOP", "TRAILING", "TRIGGER", "TRUE", "TRUNCATE",
+    "UNION", "UNIQUE", "UPDATE", "USER", "USING",
+    "VALUES", "VIEW",
+    "WHEN", "WHERE", "WINDOW", "WITH",
+];
+
+fn is_reserved_sql_keyword(name: &str) -> bool {
+    if name.len() > 24 || !name.is_ascii() {
+        return false;
+    }
+    let mut buf = [0u8; 24];
+    for (i, b) in name.bytes().enumerate() {
+        buf[i] = b.to_ascii_uppercase();
+    }
+    let up = std::str::from_utf8(&buf[..name.len()]).unwrap_or("");
+    RESERVED_SQL_KEYWORDS.binary_search(&up).is_ok()
+}
+
 impl Dialect {
     pub fn quote_ident(self, name: &str) -> String {
         let plain = !name.is_empty()
@@ -248,7 +285,8 @@ impl Dialect {
                 .map(|c| c.is_ascii_alphabetic() || c == '_')
                 .unwrap_or(false)
             && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-            && (self != Dialect::Postgres || name.chars().all(|c| !c.is_ascii_uppercase()));
+            && (self != Dialect::Postgres || name.chars().all(|c| !c.is_ascii_uppercase()))
+            && !is_reserved_sql_keyword(name);
         if plain {
             return name.to_string();
         }
@@ -622,5 +660,22 @@ mod tests {
         assert_eq!(Dialect::MySql.quote_ident("a`b"), "`a``b`");
         assert_eq!(Dialect::MsSql.quote_ident("a]b c"), "[a]]b c]");
         assert_eq!(Dialect::Sqlite.quote_ident("1st"), "\"1st\"");
+    }
+
+    #[test]
+    fn reserved_keywords_are_quoted_case_insensitively() {
+        let mut sorted = RESERVED_SQL_KEYWORDS.to_vec();
+        sorted.sort();
+        assert_eq!(sorted, RESERVED_SQL_KEYWORDS);
+
+        for kw in ["order", "ORDER", "Order", "user", "group", "select", "table", "default", "from", "where", "index", "key", "values", "limit"] {
+            assert_eq!(Dialect::Postgres.quote_ident(kw), format!("\"{kw}\""));
+            assert_eq!(Dialect::Sqlite.quote_ident(kw), format!("\"{kw}\""));
+            assert_eq!(Dialect::MySql.quote_ident(kw), format!("`{kw}`"));
+            assert_eq!(Dialect::ClickHouse.quote_ident(kw), format!("`{kw}`"));
+            assert_eq!(Dialect::MsSql.quote_ident(kw), format!("[{kw}]"));
+        }
+        assert_eq!(Dialect::Postgres.quote_ident("user_id"), "user_id");
+        assert_eq!(Dialect::MySql.quote_ident("order_items"), "order_items");
     }
 }

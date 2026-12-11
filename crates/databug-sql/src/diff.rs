@@ -1,7 +1,9 @@
 //! Schema compare: the differences between a source schema and a target
 //! schema, each with the DDL that makes the target match the source.
 
+use crate::analyze::unquote;
 use crate::ddl::{self, script, ColumnEdit, Stmt};
+use crate::lexer::{tokenize, TokKind, Token};
 use databug_core::{Catalog, DbObject, Dialect, ObjectKind, SchemaInfo, TableInfo};
 use std::collections::HashMap;
 
@@ -48,6 +50,29 @@ fn norm_source(s: &str) -> String {
     }
 }
 
+fn rewrite_schema(src: &str, d: Dialect, src_schema: &str, dst_schema: &str) -> String {
+    let trimmed = src.trim().trim_end_matches(';');
+    if src_schema.is_empty() || src_schema == dst_schema {
+        return trimmed.to_string();
+    }
+    let toks: Vec<Token> = tokenize(trimmed, d).into_iter().filter(|t| !t.is_trivia()).collect();
+    let replacement = d.quote_ident(dst_schema);
+    let mut edits = Vec::new();
+    for (i, t) in toks.iter().enumerate() {
+        let is_name = matches!(t.kind, TokKind::Ident | TokKind::QuotedIdent | TokKind::Keyword);
+        let dot_before = i >= 1 && toks[i - 1].is_punct(trimmed, ".");
+        let dot_after = toks.get(i + 1).is_some_and(|n| n.is_punct(trimmed, "."));
+        if is_name && !dot_before && dot_after && unquote(t.text(trimmed)).eq_ignore_ascii_case(src_schema) {
+            edits.push(t.start..t.end);
+        }
+    }
+    let mut out = trimmed.to_string();
+    for r in edits.into_iter().rev() {
+        out.replace_range(r, &replacement);
+    }
+    out
+}
+
 /// Compare `source.schema(src_schema)` to `target.schema(dst_schema)` and
 /// produce DDL in the target's dialect. Table names match case-insensitively.
 pub fn diff(source: &Catalog, src_schema: &str, target: &Catalog, dst_schema: &str, d: Dialect, src_sources: &Sources, dst_sources: &Sources) -> Vec<DiffItem> {
@@ -63,7 +88,7 @@ pub fn diff(source: &Catalog, src_schema: &str, target: &Catalog, dst_schema: &s
                 let stmts = match st.kind {
                     ObjectKind::Table => ddl::create_table(d, dst_schema, &retarget(st, src_schema, dst_schema)),
                     ObjectKind::View | ObjectKind::MaterializedView => match src_sources.get(&source_key(st.kind, &st.name, "")) {
-                        Some(src) => vec![Stmt::new(src.trim().trim_end_matches(';').replace(&format!("{src_schema}."), &format!("{dst_schema}.")))],
+                        Some(src) => vec![Stmt::new(rewrite_schema(src, d, src_schema, dst_schema))],
                         None => vec![Stmt::comment(format!("Turn on \"Compare definitions\" to generate CREATE for {} {}", st.kind.label(), st.name))],
                     },
                     _ => vec![],
@@ -79,7 +104,7 @@ pub fn diff(source: &Catalog, src_schema: &str, target: &Catalog, dst_schema: &s
                 let k = source_key(st.kind, &st.name, "");
                 if let (Some(a), Some(b)) = (src_sources.get(&k), dst_sources.get(&k)) {
                     if norm_source(a) != norm_source(b) {
-                        out.push(DiffItem { kind: DiffKind::Changed, object: st.kind, name: st.name.clone(), details: vec!["definition differs".into()], stmts: vec![Stmt::new(a.trim().trim_end_matches(';'))], destructive: false });
+                        out.push(DiffItem { kind: DiffKind::Changed, object: st.kind, name: st.name.clone(), details: vec!["definition differs".into()], stmts: vec![Stmt::new(rewrite_schema(a, d, src_schema, dst_schema))], destructive: false });
                     }
                 }
             }
@@ -116,7 +141,7 @@ pub fn diff(source: &Catalog, src_schema: &str, target: &Catalog, dst_schema: &s
         match find(&t.objects, so) {
             None => {
                 let stmts = match src_sources.get(&k) {
-                    Some(src) => vec![Stmt::new(src.trim().trim_end_matches(';'))],
+                    Some(src) => vec![Stmt::new(rewrite_schema(src, d, src_schema, dst_schema))],
                     None => vec![Stmt::comment(format!("Turn on \"Compare definitions\" to generate CREATE for {} {}", so.kind.label(), so.name))],
                 };
                 out.push(DiffItem { kind: DiffKind::Added, object: so.kind, name: display(so), details: vec![], stmts, destructive: false });
@@ -124,7 +149,7 @@ pub fn diff(source: &Catalog, src_schema: &str, target: &Catalog, dst_schema: &s
             Some(_) => {
                 if let (Some(a), Some(b)) = (src_sources.get(&k), dst_sources.get(&k)) {
                     if norm_source(a) != norm_source(b) {
-                        out.push(DiffItem { kind: DiffKind::Changed, object: so.kind, name: display(so), details: vec!["definition differs".into()], stmts: vec![Stmt::new(a.trim().trim_end_matches(';'))], destructive: false });
+                        out.push(DiffItem { kind: DiffKind::Changed, object: so.kind, name: display(so), details: vec!["definition differs".into()], stmts: vec![Stmt::new(rewrite_schema(a, d, src_schema, dst_schema))], destructive: false });
                     }
                 }
             }
@@ -345,5 +370,42 @@ mod tests {
     #[test]
     fn definitions_compare_ignoring_whitespace() {
         assert_eq!(norm_source("CREATE OR REPLACE VIEW v AS\n  SELECT 1;"), norm_source("create view v as select 1"));
+    }
+
+    #[test]
+    fn rewrites_schema_on_changed_views_and_routines_with_token_boundaries() {
+        let view = TableInfo::new("v", ObjectKind::View);
+        let func = DbObject { name: "f".into(), kind: ObjectKind::Function, detail: "".into(), ident: String::new(), table: None };
+        let src = Catalog {
+            vocabulary: None,
+            schemas: vec![SchemaInfo { name: "app".into(), tables: vec![view.clone()], objects: vec![func.clone()] }],
+            default_schema: "app".into(),
+            introspected_at: 0,
+        };
+        let dst = Catalog {
+            vocabulary: None,
+            schemas: vec![SchemaInfo { name: "prod".into(), tables: vec![view], objects: vec![func] }],
+            default_schema: "prod".into(),
+            introspected_at: 0,
+        };
+        let mut srcs = Sources::new();
+        srcs.insert(
+            source_key(ObjectKind::View, "v", ""),
+            "CREATE OR REPLACE VIEW \"APP\".v AS SELECT 'app.literal', * FROM app.orders JOIN my_app.users ON true;".into(),
+        );
+        srcs.insert(
+            source_key(ObjectKind::Function, "f", ""),
+            "CREATE OR REPLACE FUNCTION app.f() RETURNS int RETURN (SELECT count(*) FROM app.orders)".into(),
+        );
+        let mut dsts = Sources::new();
+        dsts.insert(source_key(ObjectKind::View, "v", ""), "CREATE VIEW prod.v AS SELECT 1".into());
+        dsts.insert(source_key(ObjectKind::Function, "f", ""), "CREATE FUNCTION prod.f() RETURNS int RETURN 0".into());
+
+        let items = diff(&src, "app", &dst, "prod", Dialect::Postgres, &srcs, &dsts);
+        let v_sql = &items.iter().find(|i| i.name == "v").unwrap().stmts[0].sql;
+        assert_eq!(v_sql, "CREATE OR REPLACE VIEW prod.v AS SELECT 'app.literal', * FROM prod.orders JOIN my_app.users ON true");
+
+        let f_sql = &items.iter().find(|i| i.name == "f").unwrap().stmts[0].sql;
+        assert_eq!(f_sql, "CREATE OR REPLACE FUNCTION prod.f() RETURNS int RETURN (SELECT count(*) FROM prod.orders)");
     }
 }

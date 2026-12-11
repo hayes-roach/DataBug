@@ -30,6 +30,16 @@ const VOCABULARY: [(&str, &str); 10] = [
     ("settings", "SELECT name FROM system.settings WHERE NOT is_obsolete ORDER BY name"),
 ];
 const SYSTEM_DBS: &str = "('system','INFORMATION_SCHEMA','information_schema')";
+const MAX_LINE_BYTES: usize = 64 * 1024 * 1024;
+
+fn append_chunk(buf: &mut Vec<u8>, chunk: &[u8], max_line: usize) -> anyhow::Result<()> {
+    let before_nl = chunk.iter().position(|b| *b == b'\n').unwrap_or(chunk.len());
+    if buf.len().saturating_add(before_nl) > max_line {
+        anyhow::bail!("ClickHouse response line exceeded {max_line} bytes");
+    }
+    buf.extend_from_slice(chunk);
+    Ok(())
+}
 
 pub struct ClickHouseConn {
     http: reqwest::Client,
@@ -263,8 +273,11 @@ impl ClickHouseConn {
             Ok(true)
         };
         'read: while let Some(chunk) = resp.chunk().await? {
-            buf.extend_from_slice(&chunk);
+            append_chunk(&mut buf, &chunk, MAX_LINE_BYTES)?;
             while let Some(nl) = buf.iter().position(|b| *b == b'\n') {
+                if nl > MAX_LINE_BYTES {
+                    anyhow::bail!("ClickHouse response line exceeded {MAX_LINE_BYTES} bytes");
+                }
                 let line: Vec<u8> = buf.drain(..=nl).collect();
                 let line = String::from_utf8_lossy(&line[..line.len() - 1]);
                 let line = line.trim_end_matches('\r');
@@ -284,6 +297,9 @@ impl ClickHouseConn {
                     stopped = true;
                     break 'read;
                 }
+            }
+            if buf.len() > MAX_LINE_BYTES {
+                anyhow::bail!("ClickHouse response line exceeded {MAX_LINE_BYTES} bytes");
             }
         }
         if !buf.is_empty() {
@@ -481,5 +497,22 @@ mod tests {
     #[test]
     fn tidies_errors() {
         assert_eq!(tidy("Code: 60. DB::Exception: Unknown table. (UNKNOWN_TABLE) (version 24.8.4.13 (official build))".into()), "Code: 60. DB::Exception: Unknown table. (UNKNOWN_TABLE)");
+    }
+
+    #[test]
+    fn caps_line_buffer_growth() {
+        let mut buf = Vec::new();
+        assert!(append_chunk(&mut buf, b"hello", 8).is_ok());
+        assert!(append_chunk(&mut buf, b"\n", 8).is_ok());
+        buf.clear();
+
+        assert!(append_chunk(&mut buf, b"12345", 8).is_ok());
+        assert!(append_chunk(&mut buf, b"6789", 8).is_err());
+        assert_eq!(buf.len(), 5);
+
+        buf.clear();
+        assert!(append_chunk(&mut buf, b"12345678\nrest", 8).is_ok());
+        buf.clear();
+        assert!(append_chunk(&mut buf, b"123456789\n", 8).is_err());
     }
 }

@@ -84,6 +84,40 @@ impl MyConn {
     }
 }
 
+async fn kill_query(opts: Opts, id: u32) {
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        if let Ok(mut c) = Conn::new(opts).await {
+            let _ = c.query_drop(format!("KILL QUERY {id}")).await;
+            let _ = c.disconnect().await;
+        }
+    })
+    .await;
+}
+
+fn can_kill_on_row_limit(stmt: &str) -> bool {
+    if databug_sql::classify(stmt, Dialect::MySql).modifies() {
+        return false;
+    }
+    let toks: Vec<_> = databug_sql::lexer::tokenize(stmt, Dialect::MySql).into_iter().filter(|t| !t.is_trivia()).collect();
+    let Some(first) = toks.first() else {
+        return false;
+    };
+    let head = first.text(stmt);
+    let read_lead = head.eq_ignore_ascii_case("SELECT")
+        || head.eq_ignore_ascii_case("WITH")
+        || head.eq_ignore_ascii_case("SHOW")
+        || head.eq_ignore_ascii_case("EXPLAIN")
+        || head.eq_ignore_ascii_case("DESCRIBE")
+        || head.eq_ignore_ascii_case("DESC");
+    if !read_lead {
+        return false;
+    }
+    !toks.iter().any(|t| {
+        matches!(t.kind, databug_sql::lexer::TokKind::Keyword | databug_sql::lexer::TokKind::Ident)
+            && t.text(stmt).eq_ignore_ascii_case("RETURNING")
+    })
+}
+
 #[async_trait]
 impl DbConnection for MyConn {
     fn capabilities(&self) -> Capabilities {
@@ -95,19 +129,16 @@ impl DbConnection for MyConn {
         let opts = self.opts.clone();
         let rt = tokio::runtime::Handle::current();
         Some(Arc::new(move || {
-            let opts = opts.clone();
-            rt.spawn(async move {
-                if let Ok(mut c) = Conn::new(opts).await {
-                    let _ = c.query_drop(format!("KILL QUERY {id}")).await;
-                    let _ = c.disconnect().await;
-                }
-            });
+            rt.spawn(kill_query(opts.clone(), id));
         }))
     }
 
     async fn execute(&mut self, stmt: &str, opts: &ExecOptions, sink: &Sink) -> anyhow::Result<()> {
+        let conn_id = self.conn.id();
+        let allow_kill = can_kill_on_row_limit(stmt);
         let mut res = self.conn.query_iter(stmt).await.map_err(my_error)?;
         let mut guard = 0;
+        let mut limited = false;
         loop {
             guard += 1;
             let cols: Vec<ColumnMeta> = res.columns_ref().iter().map(|c| ColumnMeta::new(c.name_str(), type_name(c.column_type()))).collect();
@@ -129,12 +160,23 @@ impl DbConnection for MyConn {
                             Some(v) => b.cells().push_with(|s| value_text(v, s)),
                         }
                     }
-                    keep = b.row_done();
+                    if !b.row_done() {
+                        if allow_kill {
+                            limited = true;
+                            break;
+                        }
+                        keep = false;
+                    }
                 }
             }
-            if res.is_empty() || guard > 10_000 {
+            if limited || res.is_empty() || guard > 10_000 {
                 break;
             }
+        }
+        if limited {
+            kill_query(self.opts.clone(), conn_id).await;
+            while matches!(res.next().await, Ok(Some(_))) {}
+            return Ok(());
         }
         let has_warnings = res.warnings() > 0;
         drop(res);
@@ -260,5 +302,25 @@ impl DbConnection for MyConn {
         let root = plan::from_generic_json(&raw);
         let pretty = serde_json::from_str::<serde_json::Value>(&raw).ok().and_then(|v| serde_json::to_string_pretty(&v).ok()).unwrap_or(raw);
         Ok(Plan { root, raw: pretty, format: "json" })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::can_kill_on_row_limit;
+
+    #[test]
+    fn auto_kill_only_applies_to_readonly_queries_without_returning() {
+        assert!(can_kill_on_row_limit("SELECT * FROM orders"));
+        assert!(can_kill_on_row_limit("/* comment */ SELECT 'RETURNING' FROM orders"));
+        assert!(can_kill_on_row_limit("WITH c AS (SELECT 1) SELECT * FROM c"));
+        assert!(can_kill_on_row_limit("SHOW TABLES"));
+        assert!(can_kill_on_row_limit("EXPLAIN SELECT 1"));
+        assert!(can_kill_on_row_limit("DESCRIBE orders"));
+
+        assert!(!can_kill_on_row_limit("CALL my_proc()"));
+        assert!(!can_kill_on_row_limit("DELETE FROM orders RETURNING id"));
+        assert!(!can_kill_on_row_limit("INSERT INTO orders VALUES (1) RETURNING id"));
+        assert!(!can_kill_on_row_limit("WITH c AS (SELECT 1) DELETE FROM orders RETURNING *"));
     }
 }

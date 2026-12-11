@@ -36,6 +36,7 @@ pub fn set_known_hosts_file(path: PathBuf) {
 /// A running tunnel: a local port forwarded to the database through SSH.
 pub struct Tunnel {
     pub port: u16,
+    session: Arc<client::Handle<HostKeys>>,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -58,15 +59,21 @@ pub async fn open(cfg: &ConnectionConfig, secret: Option<&str>) -> anyhow::Resul
     }
     let key = format!("{}@{}:{}|{}:{}|{:?}|{}", ssh.user, ssh.host, ssh.port, cfg.host, cfg.port, ssh.auth, ssh.key_path);
     let registry = TUNNELS.get_or_init(Default::default);
-    if let Some(t) = registry.lock().unwrap().get(&key).and_then(Weak::upgrade) {
-        return Ok(t);
+    {
+        let mut map = registry.lock().unwrap();
+        if let Some(t) = map.get(&key).and_then(Weak::upgrade) {
+            if !t.session.is_closed() {
+                return Ok(t);
+            }
+            map.remove(&key);
+        }
     }
     let t = match tokio::time::timeout(Duration::from_secs(20), start(ssh, &cfg.host, cfg.port, secret)).await {
         Ok(r) => Arc::new(r?),
         Err(_) => anyhow::bail!("The SSH server {}:{} didn't answer within 20 seconds", ssh.host, ssh.port),
     };
     let mut map = registry.lock().unwrap();
-    map.retain(|_, w| w.strong_count() > 0);
+    map.retain(|_, w| w.upgrade().is_some_and(|t| !t.session.is_closed()));
     map.insert(key, Arc::downgrade(&t));
     Ok(t)
 }
@@ -127,10 +134,11 @@ async fn start(ssh: &SshTunnel, db_host: &str, db_port: u16, secret: Option<&str
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
     let port = listener.local_addr()?.port();
     let session = Arc::new(session);
+    let session_task = session.clone();
     let db_host = db_host.to_string();
     let task = tokio::spawn(async move {
         while let Ok((mut socket, peer)) = listener.accept().await {
-            let session = session.clone();
+            let session = session_task.clone();
             let db_host = db_host.clone();
             tokio::spawn(async move {
                 let _ = socket.set_nodelay(true);
@@ -141,7 +149,7 @@ async fn start(ssh: &SshTunnel, db_host: &str, db_port: u16, secret: Option<&str
             });
         }
     });
-    Ok(Tunnel { port, task })
+    Ok(Tunnel { port, session, task })
 }
 
 /// Sign in with a key held by the running SSH agent.

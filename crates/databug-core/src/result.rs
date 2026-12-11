@@ -144,7 +144,10 @@ impl ResultSet {
     }
 
     pub fn cell(&self, row: usize, col: usize) -> Option<&str> {
-        let idx = row * self.width + col;
+        if col >= self.width {
+            return None;
+        }
+        let idx = row.checked_mul(self.width)?.checked_add(col)?;
         if idx >= self.ends.len() || self.nulls[idx / 64] & (1 << (idx % 64)) != 0 {
             return None;
         }
@@ -153,22 +156,26 @@ impl ResultSet {
     }
 
     /// Move all rows from `other` (same width) onto the end of `self`.
-    /// Returns false, and keeps `self` unchanged, when the combined text
-    /// would pass the size limit; the result is then marked full.
+    /// Returns false, and keeps `self` unchanged, when the widths differ or
+    /// the combined text would pass the size limit; when the limit is hit,
+    /// the result is marked full.
     pub fn append(&mut self, other: ResultSet) -> bool {
+        if self.width != other.width {
+            return false;
+        }
+        if self.text.len().saturating_add(other.text.len()) > self.limit {
+            self.full = true;
+            return false;
+        }
         if other.full {
             self.full = true;
         }
-        if self.ends.is_empty() && self.width == other.width {
+        if self.ends.is_empty() {
             let (limit, full) = (self.limit, self.full);
             *self = other;
             self.limit = limit;
             self.full |= full;
             return true;
-        }
-        if self.text.len().saturating_add(other.text.len()) > self.limit {
-            self.full = true;
-            return false;
         }
         let base = self.end_offset();
         let start_idx = self.ends.len();
@@ -285,5 +292,34 @@ mod tests {
     fn huge_capacity_hints_dont_overflow() {
         let r = ResultSet::with_capacity(usize::MAX, usize::MAX);
         assert_eq!(r.rows(), 0);
+    }
+
+    #[test]
+    fn cell_checks_col_bounds_and_overflow() {
+        let mut r = ResultSet::new(2);
+        r.push(Some("a"));
+        r.push(Some("b"));
+        r.push(Some("c"));
+        r.push(Some("d"));
+        assert_eq!(r.cell(0, 2), None);
+        assert_eq!(r.cell(usize::MAX, 0), None);
+        assert_eq!(r.cell(0, usize::MAX), None);
+    }
+
+    #[test]
+    fn append_enforces_width_and_limit_on_empty_target() {
+        let mut a = ResultSet::new(2);
+        let mut b = ResultSet::new(1);
+        b.push(Some("x"));
+        assert!(!a.append(b));
+        assert!(!a.is_full());
+        assert_eq!(a.rows(), 0);
+
+        let mut empty_limited = limited(4);
+        let mut oversized = ResultSet::new(1);
+        oversized.push(Some("12345"));
+        assert!(!empty_limited.append(oversized));
+        assert!(empty_limited.is_full());
+        assert_eq!(empty_limited.rows(), 0);
     }
 }

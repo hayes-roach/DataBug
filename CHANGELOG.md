@@ -6,6 +6,17 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Added
+
+- Open and save local `.sql` files from a query console (Open .sql, Save, Save as); a file opened with no console open starts without a connection until you pick one
+- Query parameters: `:name`, `@name` and `$1` placeholders ask for values before the query runs
+- Undo and redo also cover changes DataBug makes to the editor text, such as Format
+
+### Security
+
+- p521 0.14.1, which fixes RUSTSEC-2026-0662 (private keys could leak through the digest and prehash signing APIs; used by the SSH tunnel)
+- Passwords in connection URLs are masked in query history, and the history file is kept to a fixed size
+
 ## [0.30.0] - 2026-12-09
 
 ### Added

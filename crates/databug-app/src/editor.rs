@@ -8,6 +8,26 @@ use std::sync::Arc;
 use databug_core::{Catalog, Dialect};
 use databug_sql::{inspect, tokenize, CompletionItem, Diagnostic, ItemKind, Severity, TokKind};
 
+const MAX_UNDO_ENTRIES: usize = 200;
+const MAX_UNDO_BYTES: usize = 16 * 1024 * 1024;
+
+#[derive(Clone)]
+struct UndoEntry {
+    text: String,
+    cursor: usize,
+    selection: Option<Range<usize>>,
+}
+
+fn trim_undo_stack(stack: &mut Vec<UndoEntry>, max_bytes: usize) {
+    while stack.len() > MAX_UNDO_ENTRIES {
+        stack.remove(0);
+    }
+    let mut total: usize = stack.iter().map(|e| e.text.len()).sum();
+    while stack.len() > 1 && total > max_bytes {
+        total = total.saturating_sub(stack.remove(0).text.len());
+    }
+}
+
 struct Popup {
     items: Vec<CompletionItem>,
     replace: Range<usize>,
@@ -145,6 +165,9 @@ pub struct Editor {
     /// A quote was inserted when a dead quote key was released; the next key
     /// must use its plain character instead of the composed accent.
     pending_quote: bool,
+    undo_stack: Vec<UndoEntry>,
+    redo_stack: Vec<UndoEntry>,
+    last_typing_undo: Option<std::time::Instant>,
 }
 
 /// Right-click menu items the app carries out.
@@ -282,7 +305,69 @@ impl Editor {
             literal_quotes: false,
             quote_down: None,
             pending_quote: false,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            last_typing_undo: None,
         }
+    }
+
+    fn push_undo(&mut self) {
+        self.undo_stack.push(UndoEntry {
+            text: self.text.clone(),
+            cursor: self.cursor,
+            selection: self.selection.clone(),
+        });
+        trim_undo_stack(&mut self.undo_stack, MAX_UNDO_BYTES);
+        self.redo_stack.clear();
+        self.last_typing_undo = None;
+    }
+
+    pub fn clear_undo(&mut self) {
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.last_typing_undo = None;
+    }
+
+    pub fn undo(&mut self) -> bool {
+        let Some(prev) = self.undo_stack.pop() else {
+            return false;
+        };
+        self.redo_stack.push(UndoEntry {
+            text: self.text.clone(),
+            cursor: self.cursor,
+            selection: self.selection.clone(),
+        });
+        trim_undo_stack(&mut self.redo_stack, MAX_UNDO_BYTES);
+        self.restore_snapshot(prev);
+        true
+    }
+
+    pub fn redo(&mut self) -> bool {
+        let Some(next) = self.redo_stack.pop() else {
+            return false;
+        };
+        self.undo_stack.push(UndoEntry {
+            text: self.text.clone(),
+            cursor: self.cursor,
+            selection: self.selection.clone(),
+        });
+        trim_undo_stack(&mut self.undo_stack, MAX_UNDO_BYTES);
+        self.restore_snapshot(next);
+        true
+    }
+
+    fn restore_snapshot(&mut self, snap: UndoEntry) {
+        self.text = snap.text;
+        let len = self.text.len();
+        self.cursor = snap.cursor.min(len);
+        self.selection = snap.selection.map(|r| r.start.min(len)..r.end.min(len));
+        let anchor = self.selection.as_ref().map(|r| if self.cursor == r.start { r.end } else { r.start });
+        self.pending_cursor = Some((self.cursor, anchor));
+        self.version += 1;
+        self.job_cache = None;
+        self.popup = None;
+        self.error = None;
+        self.last_typing_undo = None;
     }
 
     /// Settings → *Type quotes directly*: `'` and `"` are inserted even when
@@ -411,6 +496,9 @@ impl Editor {
         };
         let m = self.find.matches[i].clone();
         let new = self.replacement_for(&re, &self.text[m.clone()]);
+        if new != self.text[m.clone()] {
+            self.push_undo();
+        }
         self.text.replace_range(m.clone(), &new);
         self.version += 1;
         self.job_cache = None;
@@ -434,6 +522,9 @@ impl Editor {
         }
         let new = if self.find.regex { re.replace_all(&self.text, self.find.replace.as_str()).into_owned() } else { re.replace_all(&self.text, regex::NoExpand(&self.find.replace)).into_owned() };
         let cursor = self.cursor.min(new.len());
+        if new != self.text {
+            self.push_undo();
+        }
         self.text = new;
         self.version += 1;
         self.job_cache = None;
@@ -583,8 +674,12 @@ impl Editor {
 
     /// Replace the whole text and put the cursor at the end.
     pub fn set_text(&mut self, text: String) {
+        if self.text != text {
+            self.push_undo();
+        }
         self.text = text;
         self.version += 1;
+        self.job_cache = None;
         let end = self.text.len();
         self.pending_cursor = Some((end, None));
         self.popup = None;
@@ -599,8 +694,12 @@ impl Editor {
         };
         let a = a.min(self.text.len());
         let b = b.min(self.text.len()).max(a);
+        if a != b || !s.is_empty() {
+            self.push_undo();
+        }
         self.text.replace_range(a..b, s);
         self.version += 1;
+        self.job_cache = None;
         self.pending_cursor = Some((a + s.len(), None));
         self.wants_focus = true;
     }
@@ -649,12 +748,16 @@ impl Editor {
         let Some(p) = self.popup.take() else { return };
         let Some(item) = p.items.get(idx) else { return };
         let r = p.replace.start.min(self.text.len())..p.replace.end.min(self.text.len());
+        if self.text[r.clone()] != item.insert {
+            self.push_undo();
+        }
         self.text.replace_range(r.clone(), &item.insert);
         self.version += 1;
+        self.job_cache = None;
         self.pending_cursor = Some((r.start + item.insert.len(), None));
     }
 
-    fn toggle_comment(&mut self) {
+    pub fn toggle_comment(&mut self) {
         let (a, b) = match &self.selection {
             Some(r) => (r.start, r.end),
             None => (self.cursor, self.cursor),
@@ -685,8 +788,12 @@ impl Editor {
             .collect();
         let new = new.join("\n");
         let delta = new.len() as isize - block.len() as isize;
+        if new != block {
+            self.push_undo();
+        }
         self.text.replace_range(start..end, &new);
         self.version += 1;
+        self.job_cache = None;
         let new_end = (end as isize + delta).max(start as isize) as usize;
         self.pending_cursor = Some((new_end, if a != b { Some(start) } else { None }));
     }
@@ -915,8 +1022,17 @@ impl Editor {
         let mut explicit_complete = std::mem::take(&mut self.complete_now);
         let mut toggle_comment = false;
         let mut insert_spaces = false;
+        let mut do_undo = false;
+        let mut do_redo = false;
         if has_focus {
             ui.input_mut(|i| {
+                if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
+                    || (!cfg!(target_os = "macos") && i.consume_key(Modifiers::COMMAND, Key::Y))
+                {
+                    do_redo = true;
+                } else if i.consume_key(Modifiers::COMMAND, Key::Z) {
+                    do_undo = true;
+                }
                 if let Some(pop) = self.popup.as_mut() {
                     let n = pop.items.len();
                     if i.consume_key(Modifiers::NONE, Key::ArrowDown) {
@@ -977,6 +1093,11 @@ impl Editor {
         if self.find.open {
             ui.horizontal(|ui| self.find_bar(ui, p));
             ui.add_space(2.0);
+        }
+        if do_undo {
+            self.undo();
+        } else if do_redo {
+            self.redo();
         }
         if let Some(idx) = accept {
             self.accept(idx);
@@ -1090,6 +1211,11 @@ impl Editor {
             let (left_press, left_down, shift) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down(), i.modifiers.shift));
             let kept_range = if right_press { egui::TextEdit::load_state(ui.ctx(), self.id).and_then(|s| s.cursor.char_range()) } else { None };
             // The layouter borrows `self`, so the buffer is moved out while editing.
+            let before_edit = if has_focus && ui.input(|i| !i.events.is_empty()) {
+                Some((self.text.clone(), self.cursor, self.selection.clone()))
+            } else {
+                None
+            };
             let mut text = std::mem::take(&mut self.text);
             let id = self.id;
             let out = {
@@ -1114,6 +1240,28 @@ impl Editor {
             }
             self.text = text;
             if changed {
+                if let Some((prev_text, prev_cursor, prev_sel)) = before_edit {
+                    if prev_text != self.text {
+                        let delta = (self.text.len() as isize - prev_text.len() as isize).unsigned_abs();
+                        let newline_change = self.text.matches('\n').count() != prev_text.matches('\n').count();
+                        let coalesce = self
+                            .last_typing_undo
+                            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(700))
+                            && delta <= 4
+                            && !newline_change
+                            && !self.undo_stack.is_empty();
+                        if !coalesce {
+                            self.undo_stack.push(UndoEntry {
+                                text: prev_text,
+                                cursor: prev_cursor,
+                                selection: prev_sel,
+                            });
+                            trim_undo_stack(&mut self.undo_stack, MAX_UNDO_BYTES);
+                        }
+                        self.redo_stack.clear();
+                        self.last_typing_undo = Some(std::time::Instant::now());
+                    }
+                }
                 self.version += 1;
                 self.job_cache = None;
                 self.error = None;
@@ -1661,5 +1809,118 @@ mod tests {
             vec![key(Key::A, Key::A, true, Modifiers::NONE), egui::Event::Text("á".into()), key(Key::A, Key::A, false, Modifiers::NONE)],
         );
         assert_eq!(ed.text, "á");
+    }
+
+    #[test]
+    fn undo_redo_preserves_programmatic_edits() {
+        let mut ed = Editor::new(egui::Id::new("undo-prog"), "select id from users".into(), Dialect::Postgres);
+        let original = ed.text.clone();
+
+        // 1. Format (via set_text)
+        let formatted = databug_sql::format_sql(&ed.text, ed.dialect);
+        assert_ne!(formatted, original);
+        ed.set_text(formatted.clone());
+        assert_eq!(ed.text, formatted);
+
+        // 2. Toggle comment
+        ed.selection = Some(0..ed.text.len());
+        ed.toggle_comment();
+        let commented = ed.text.clone();
+        assert!(commented.starts_with("-- "));
+
+        // 3. Find / Replace (replace_all)
+        ed.find.query = "users".into();
+        ed.find.replace = "accounts".into();
+        assert_eq!(ed.replace_all(), 1);
+        let replaced = ed.text.clone();
+        assert!(replaced.contains("accounts"));
+
+        // 4. Rename (via set_text)
+        let renamed = replaced.replace("accounts", "members");
+        ed.set_text(renamed.clone());
+        assert!(ed.text.contains("members"));
+
+        // Undo back through all 4 steps
+        assert!(ed.undo());
+        assert_eq!(ed.text, replaced);
+        assert!(ed.undo());
+        assert_eq!(ed.text, commented);
+        assert!(ed.undo());
+        assert_eq!(ed.text, formatted);
+        assert!(ed.undo());
+        assert_eq!(ed.text, original);
+        assert!(!ed.undo());
+
+        // Redo forward through all 4 steps
+        assert!(ed.redo());
+        assert_eq!(ed.text, formatted);
+        assert!(ed.redo());
+        assert_eq!(ed.text, commented);
+        assert!(ed.redo());
+        assert_eq!(ed.text, replaced);
+        assert!(ed.redo());
+        assert_eq!(ed.text, renamed);
+        assert!(!ed.redo());
+    }
+
+    #[test]
+    fn undo_redo_shortcuts_work_with_text_edit_and_replace_current() {
+        let (ctx, mut ed) = editor_with_focus("undo-shortcuts");
+        frame(&ctx, &mut ed, vec![egui::Event::Text("SELECT a, a".into())]);
+        assert_eq!(ed.text, "SELECT a, a");
+
+        // Replace first occurrence via Find/Replace
+        ed.find.query = "a".into();
+        ed.find.replace = "b".into();
+        ed.find_step(true);
+        ed.replace_current();
+        assert_eq!(ed.text, "SELECT b, a");
+
+        // Cmd/Ctrl+Z undoes replace_current
+        frame(&ctx, &mut ed, vec![key(Key::Z, Key::Z, true, Modifiers::COMMAND)]);
+        assert_eq!(ed.text, "SELECT a, a");
+
+        // Cmd/Ctrl+Z again undoes the typed text
+        frame(&ctx, &mut ed, vec![key(Key::Z, Key::Z, true, Modifiers::COMMAND)]);
+        assert_eq!(ed.text, "");
+
+        // Cmd/Ctrl+Shift+Z redoes typing, then redoes replace_current
+        frame(&ctx, &mut ed, vec![key(Key::Z, Key::Z, true, Modifiers::COMMAND | Modifiers::SHIFT)]);
+        assert_eq!(ed.text, "SELECT a, a");
+        frame(&ctx, &mut ed, vec![key(Key::Z, Key::Z, true, Modifiers::COMMAND | Modifiers::SHIFT)]);
+        assert_eq!(ed.text, "SELECT b, a");
+    }
+
+    #[test]
+    fn undo_stack_evicts_oldest_snapshots_over_byte_budget() {
+        let chunk = 5 * 1024 * 1024;
+        let mut ed = Editor::new(egui::Id::new("undo-bytes"), "a".repeat(chunk), Dialect::Postgres);
+        ed.set_text("b".repeat(chunk));
+        ed.set_text("c".repeat(chunk));
+        ed.set_text("d".repeat(chunk));
+        ed.set_text("e".repeat(chunk));
+
+        // 4 snapshots of 5 MiB would be 20 MiB > 16 MiB, so the oldest ("a") is evicted
+        assert_eq!(ed.undo_stack.len(), 3);
+        let total_bytes: usize = ed.undo_stack.iter().map(|e| e.text.len()).sum();
+        assert!(total_bytes <= MAX_UNDO_BYTES);
+        assert!(ed.undo());
+        assert!(ed.text.starts_with('d'));
+        assert!(ed.undo());
+        assert!(ed.text.starts_with('c'));
+        assert!(ed.undo());
+        assert!(ed.text.starts_with('b'));
+        assert!(!ed.undo());
+
+        // A single snapshot larger than MAX_UNDO_BYTES is still kept so undo works
+        let mut big = Editor::new(
+            egui::Id::new("undo-single-big"),
+            "x".repeat(MAX_UNDO_BYTES + 1024),
+            Dialect::Postgres,
+        );
+        big.set_text("small".into());
+        assert_eq!(big.undo_stack.len(), 1);
+        assert!(big.undo());
+        assert_eq!(big.text.len(), MAX_UNDO_BYTES + 1024);
     }
 }

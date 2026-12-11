@@ -65,6 +65,10 @@ pub struct ResultView {
     selected_rows: BTreeSet<u32>,
     /// Visual row where a Shift-click range starts.
     anchor: Option<usize>,
+    /// Cell where a rectangular selection (Shift+Click, drag, or Shift+Arrow) starts.
+    cell_anchor: Option<(usize, usize)>,
+    /// True while dragging with the primary mouse button across cells.
+    dragging_cells: bool,
     /// Rows marked for deletion (data row indexes).
     deleted: BTreeSet<u32>,
     /// Rows from this index on were added in the grid and aren't in the table yet.
@@ -113,9 +117,15 @@ impl ResultView {
             scroll_to_row: None,
             selected_rows: BTreeSet::new(),
             anchor: None,
+            cell_anchor: None,
+            dragging_cells: false,
             deleted: BTreeSet::new(),
             inserted_from: None,
         }
+    }
+
+    pub(crate) fn editable(&self) -> bool {
+        self.edit_target.is_some()
     }
 
     fn is_inserted(&self, r: u32) -> bool {
@@ -135,9 +145,7 @@ impl ResultView {
         a + d + e > 0
     }
 
-    /// Add an empty row (or a copy of `from` without its primary key) at the
-    /// end and start editing its first cell.
-    pub(crate) fn add_row(&mut self, from: Option<u32>) {
+    fn append_empty_row(&mut self) -> u32 {
         let width = self.columns.len();
         let r = self.data.rows() as u32;
         for _ in 0..width {
@@ -146,6 +154,15 @@ impl ResultView {
         if self.inserted_from.is_none() {
             self.inserted_from = Some(r);
         }
+        self.order.push(r);
+        r
+    }
+
+    /// Add an empty row (or a copy of `from` without its primary key) at the
+    /// end and start editing its first cell.
+    pub(crate) fn add_row(&mut self, from: Option<u32>) {
+        let width = self.columns.len();
+        let r = self.append_empty_row();
         let pk: Vec<usize> = self.edit_target.as_ref().map(|t| t.pk_cols.clone()).unwrap_or_default();
         if let Some(src) = from {
             for c in 0..width {
@@ -162,6 +179,8 @@ impl ResultView {
         let vr = self.order.iter().position(|x| *x == r).unwrap_or(0);
         let first = (0..width).find(|c| !pk.contains(c)).unwrap_or(0);
         self.selected = Some((vr, first));
+        self.cell_anchor = Some((vr, first));
+        self.anchor = Some(vr);
         self.selected_rows = [r].into();
         self.scroll_to_row = Some(vr);
         if from.is_none() {
@@ -207,16 +226,9 @@ impl ResultView {
     /// spreadsheets paste into cells), optionally with a header line. A
     /// value with a tab, line break or quote is quoted, as Excel does.
     pub(crate) fn rows_text(&self, rows: &BTreeSet<u32>, header: bool) -> String {
-        fn field(v: &str) -> std::borrow::Cow<'_, str> {
-            if v.contains(['\t', '\n', '\r', '"']) {
-                format!("\"{}\"", v.replace('"', "\"\"")).into()
-            } else {
-                v.into()
-            }
-        }
         let mut out = String::new();
         if header {
-            let names: Vec<_> = self.columns.iter().map(|c| field(&c.name)).collect();
+            let names: Vec<_> = self.columns.iter().map(|c| tsv_field(&c.name)).collect();
             out.push_str(&names.join("\t"));
             out.push('\n');
         }
@@ -225,10 +237,126 @@ impl ResultView {
             if i > 0 {
                 out.push('\n');
             }
-            let cells: Vec<_> = (0..self.columns.len()).map(|c| field(self.cell(r, c).unwrap_or(""))).collect();
+            let cells: Vec<_> = (0..self.columns.len()).map(|c| tsv_field(self.cell(r, c).unwrap_or(""))).collect();
             out.push_str(&cells.join("\t"));
         }
         out
+    }
+
+    /// Inclusive visual-row and column bounds `(r_min, r_max, c_min, c_max)` of
+    /// the current cell selection rectangle, clamped to the visible grid.
+    pub(crate) fn selected_rect(&self) -> Option<(usize, usize, usize, usize)> {
+        let (sr, sc) = self.selected?;
+        if self.order.is_empty() || self.columns.is_empty() {
+            return None;
+        }
+        let max_r = self.order.len() - 1;
+        let max_c = self.columns.len() - 1;
+        let (ar, ac) = self.cell_anchor.unwrap_or((sr, sc));
+        Some((sr.min(ar).min(max_r), sr.max(ar).min(max_r), sc.min(ac).min(max_c), sc.max(ac).min(max_c)))
+    }
+
+    pub(crate) fn select_cell(&mut self, vr: usize, ci: usize, extend: bool) {
+        self.selected_rows.clear();
+        if extend && self.selected.is_some() {
+            if self.cell_anchor.is_none() {
+                self.cell_anchor = self.selected;
+            }
+        } else {
+            self.cell_anchor = Some((vr, ci));
+            self.anchor = Some(vr);
+        }
+        self.selected = Some((vr, ci));
+    }
+
+    pub(crate) fn move_selection(&mut self, dr: isize, dc: isize, extend: bool) {
+        let Some((r, c)) = self.selected else { return };
+        if self.order.is_empty() || self.columns.is_empty() {
+            return;
+        }
+        let nr = r.saturating_add_signed(dr).min(self.order.len() - 1);
+        let nc = c.saturating_add_signed(dc).min(self.columns.len() - 1);
+        self.select_cell(nr, nc, extend);
+    }
+
+    pub(crate) fn range_text(&self, r0: usize, r1: usize, c0: usize, c1: usize) -> String {
+        let mut out = String::new();
+        for (i, vr) in (r0..=r1).enumerate() {
+            let Some(&dr) = self.order.get(vr) else { break };
+            if i > 0 {
+                out.push('\n');
+            }
+            let cells: Vec<_> = (c0..=c1).filter(|&c| c < self.columns.len()).map(|c| tsv_field(self.cell(dr, c).unwrap_or(""))).collect();
+            out.push_str(&cells.join("\t"));
+        }
+        out
+    }
+
+    pub(crate) fn copy_selection_text(&self) -> Option<String> {
+        if !self.selected_rows.is_empty() {
+            return Some(self.rows_text(&self.selected_rows, false));
+        }
+        let (r0, r1, c0, c1) = self.selected_rect()?;
+        if r0 == r1 && c0 == c1 {
+            let &dr = self.order.get(r0)?;
+            Some(self.cell(dr, c0).unwrap_or("").to_string())
+        } else {
+            Some(self.range_text(r0, r1, c0, c1))
+        }
+    }
+
+    /// Paste tab-separated values starting at the top-left cell of the current
+    /// selection, appending new `+` rows when the pasted block extends past the
+    /// bottom of the grid. Returns `(written_cells, skipped_key_locked_cells)`.
+    pub(crate) fn paste_tsv(&mut self, text: &str) -> (usize, usize) {
+        if !self.editable() || self.columns.is_empty() {
+            return (0, 0);
+        }
+        if self.order_dirty {
+            self.rebuild_order();
+        }
+        let Some((start_vr, _, start_col, _)) = self.selected_rect() else { return (0, 0) };
+        let matrix = parse_tsv(text);
+        if matrix.is_empty() {
+            return (0, 0);
+        }
+        let col_count = self.columns.len();
+        let mut written = 0usize;
+        let mut skipped_locked = 0usize;
+        let mut max_w = 1usize;
+        for (r_off, row_vals) in matrix.iter().enumerate() {
+            max_w = max_w.max(row_vals.len());
+            let vr = start_vr + r_off;
+            while vr >= self.order.len() {
+                self.append_empty_row();
+            }
+            let dr = self.order[vr];
+            if self.deleted.contains(&dr) {
+                continue;
+            }
+            for (c_off, raw) in row_vals.iter().enumerate() {
+                let col = start_col + c_off;
+                if col >= col_count {
+                    break;
+                }
+                if self.key_locked(dr, col) {
+                    skipped_locked += 1;
+                    continue;
+                }
+                let keep_null = raw.is_empty() && (self.is_inserted(dr) || (self.data.cell(dr as usize, col).is_none() && !self.edits.contains_key(&(dr, col as u16))));
+                let val = if raw == "<null>" || keep_null { None } else { Some(raw.clone()) };
+                self.set_cell(dr, col as u16, val);
+                written += 1;
+            }
+        }
+        let end_vr = (start_vr + matrix.len() - 1).min(self.order.len().saturating_sub(1));
+        let end_col = (start_col + max_w - 1).min(col_count - 1);
+        self.selected_rows.clear();
+        self.editing = None;
+        self.cell_anchor = Some((start_vr, start_col));
+        self.anchor = Some(start_vr);
+        self.selected = Some((end_vr, end_col));
+        (written, skipped_locked)
     }
 
     /// Nothing selected: no cell, no rows.
@@ -236,6 +364,8 @@ impl ResultView {
         self.selected = None;
         self.selected_rows.clear();
         self.anchor = None;
+        self.cell_anchor = None;
+        self.dragging_cells = false;
     }
 
     /// Rows the row actions apply to: the selected rows, or the row of the
@@ -320,7 +450,7 @@ impl ResultView {
     }
 
     fn ensure_widths(&mut self, ui: &egui::Ui) {
-        let rows = self.data.rows();
+        let rows = self.inserted_from.map(|r| r as usize).unwrap_or_else(|| self.data.rows());
         if self.widths.len() == self.columns.len() && (self.widths_from_rows >= 200 || self.widths_from_rows == rows) {
             return;
         }
@@ -491,7 +621,8 @@ impl ResultView {
         let toolbar_rect = ui.min_rect();
 
         // ---- keyboard navigation ----
-        let no_text_focus = ui.ctx().memory(|m| m.focused().is_none());
+        let menu_open = ui.ctx().is_context_menu_open() || ui.ctx().memory(|m| m.any_popup_open());
+        let no_text_focus = !ui.ctx().wants_keyboard_input() && !menu_open;
         // row shortcuts while the grid has a selection and no text field has focus
         if no_text_focus && self.editing.is_none() && self.edit_target.is_some() && (self.selected.is_some() || !self.selected_rows.is_empty()) {
             let (del, add) = ui.input_mut(|i| (i.consume_key(egui::Modifiers::NONE, Key::Delete) || i.consume_key(egui::Modifiers::NONE, Key::Backspace), i.consume_key(egui::Modifiers::ALT, Key::Insert)));
@@ -503,45 +634,93 @@ impl ResultView {
                 self.add_row(None);
             }
         }
-        if let (Some((r, c)), true, None) = (self.selected, no_text_focus, &self.editing) {
-            let (mut r, mut c) = (r, c);
-            let (up, down, left, right, copy, enter) = ui.input_mut(|i| {
+        if let (Some(_), true, None) = (self.selected, no_text_focus, &self.editing) {
+            let (up, down, left, right, shift_up, shift_down, shift_left, shift_right, copy, paste, enter, typed) = ui.input_mut(|i| {
+                let paste = i.events.iter().find_map(|e| match e {
+                    egui::Event::Paste(s) => Some(s.clone()),
+                    _ => None,
+                });
+                let no_cmd = !i.modifiers.command && !i.modifiers.ctrl && !i.modifiers.mac_cmd;
+                let mut typed = String::new();
+                if no_cmd && self.editable() && self.elapsed.is_some() {
+                    i.events.retain(|e| match e {
+                        egui::Event::Text(s) if !s.is_empty() && !s.chars().all(|c| c.is_control()) => {
+                            typed.push_str(s);
+                            false
+                        }
+                        _ => true,
+                    });
+                }
                 (
                     i.consume_key(egui::Modifiers::NONE, Key::ArrowUp),
                     i.consume_key(egui::Modifiers::NONE, Key::ArrowDown),
                     i.consume_key(egui::Modifiers::NONE, Key::ArrowLeft),
                     i.consume_key(egui::Modifiers::NONE, Key::ArrowRight),
+                    i.consume_key(egui::Modifiers::SHIFT, Key::ArrowUp),
+                    i.consume_key(egui::Modifiers::SHIFT, Key::ArrowDown),
+                    i.consume_key(egui::Modifiers::SHIFT, Key::ArrowLeft),
+                    i.consume_key(egui::Modifiers::SHIFT, Key::ArrowRight),
                     i.events.iter().any(|e| matches!(e, egui::Event::Copy)),
+                    paste,
                     i.consume_key(egui::Modifiers::NONE, Key::F2),
+                    typed,
                 )
             });
-            if up {
-                r = r.saturating_sub(1);
+            if shift_up {
+                self.move_selection(-1, 0, true);
             }
-            if down && r + 1 < self.order.len() {
-                r += 1;
+            if shift_down {
+                self.move_selection(1, 0, true);
+            }
+            if shift_left {
+                self.move_selection(0, -1, true);
+            }
+            if shift_right {
+                self.move_selection(0, 1, true);
+            }
+            if up {
+                self.move_selection(-1, 0, false);
+            }
+            if down {
+                self.move_selection(1, 0, false);
             }
             if left {
-                c = c.saturating_sub(1);
+                self.move_selection(0, -1, false);
             }
-            if right && c + 1 < self.columns.len() {
-                c += 1;
+            if right {
+                self.move_selection(0, 1, false);
             }
-            self.selected = Some((r, c));
             if copy {
-                if !self.selected_rows.is_empty() {
-                    // rows picked with the row numbers: copy them all
-                    ui.ctx().copy_text(self.rows_text(&self.selected_rows, false));
-                } else if let Some(&dr) = self.order.get(r) {
-                    ui.ctx().copy_text(self.cell(dr, c).unwrap_or("").to_string());
+                if let Some(text) = self.copy_selection_text() {
+                    ui.ctx().copy_text(text);
                 }
             }
-            if enter && self.edit_target.is_some() {
-                if let Some(&dr) = self.order.get(r) {
-                    if self.key_locked(dr, c) {
+            if let Some(text) = paste {
+                if self.editable() && self.elapsed.is_some() {
+                    let (written, skipped_locked) = self.paste_tsv(&text);
+                    if written == 0 && skipped_locked > 0 {
                         action = GridAction::Toast(KEY_LOCKED.into());
-                    } else {
-                        self.editing = Some((dr, c as u16, self.cell(dr, c).unwrap_or("").to_string()));
+                    }
+                }
+            }
+            if enter && self.editable() {
+                if let Some((r, c)) = self.selected {
+                    if let Some(&dr) = self.order.get(r) {
+                        if self.key_locked(dr, c) {
+                            action = GridAction::Toast(KEY_LOCKED.into());
+                        } else {
+                            self.editing = Some((dr, c as u16, self.cell(dr, c).unwrap_or("").to_string()));
+                        }
+                    }
+                }
+            } else if !typed.is_empty() && self.editable() {
+                if let Some((r, c)) = self.selected {
+                    if let Some(&dr) = self.order.get(r) {
+                        if self.key_locked(dr, c) {
+                            action = GridAction::Toast(KEY_LOCKED.into());
+                        } else {
+                            self.editing = Some((dr, c as u16, typed));
+                        }
                     }
                 }
             }
@@ -554,6 +733,8 @@ impl ResultView {
         let n_rows = self.order.len();
         let gutter_w = ((n_rows.max(1) as f32).log10().floor() + 1.0) * 7.5 + 18.0;
         let mut clicked: Option<(usize, usize)> = None;
+        let mut cell_pressed: Option<(usize, usize, bool)> = None;
+        let mut drag_to: Option<(usize, usize)> = None;
         let mut start_edit: Option<(usize, usize)> = None;
         let mut commit: Option<(u32, u16, Option<String>)> = None;
         let mut cancel_edit = false;
@@ -562,7 +743,12 @@ impl ResultView {
         let mut gutter_click: Option<(usize, egui::Modifiers)> = None;
 
         let sel = self.selected;
-        let editable = self.edit_target.is_some();
+        let sel_rect = self.selected_rect();
+        let editable = self.editable();
+        let (primary_pressed, primary_down, shift_down, pointer_pos) = ui.input(|i| {
+            (i.pointer.primary_pressed(), i.pointer.primary_down(), i.modifiers.shift, i.pointer.latest_pos())
+        });
+        let dragging = self.dragging_cells && primary_down;
         let table_out = egui::ScrollArea::horizontal().drag_to_scroll(false).id_salt(("grid-h", self.table_id)).auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
             // resize handles: invisible until hovered, so they don't read as gaps
@@ -581,7 +767,7 @@ impl ResultView {
             }
             // virtualized rows: ask the table to scroll a new row into view
             if let Some(r) = self.scroll_to_row.take() {
-                tb = tb.scroll_to_row(r, Some(Align::Center));
+                tb = tb.scroll_to_row(r, Some(Align::BOTTOM));
             }
             tb.header(28.0, |mut h| {
                 h.col(|ui| {
@@ -680,6 +866,7 @@ impl ResultView {
                             let rect = ui.max_rect();
                             ui.painter().vline(rect.right() - 0.5, rect.y_range(), divider);
                             let is_sel = sel == Some((vr, ci));
+                            let in_rect = sel_rect.is_some_and(|(r0, r1, c0, c1)| vr >= r0 && vr <= r1 && ci >= c0 && ci <= c1);
                             let edited = self.edits.contains_key(&(dr, ci as u16));
                             if row_deleted {
                                 ui.painter().rect_filled(rect, CornerRadius::ZERO, p.danger.gamma_multiply(0.16));
@@ -689,18 +876,40 @@ impl ResultView {
                             if edited && !row_deleted {
                                 ui.painter().rect_filled(rect, CornerRadius::ZERO, p.edited);
                             }
-                            if row_selected && !is_sel {
-                                ui.painter().rect_filled(rect, CornerRadius::ZERO, p.selection.gamma_multiply(0.35));
-                            }
                             if is_sel {
                                 ui.painter().rect_filled(rect, CornerRadius::ZERO, p.selection.gamma_multiply(0.55));
                                 ui.painter().rect_stroke(rect.shrink(0.5), CornerRadius::ZERO, Stroke::new(1.0_f32, p.accent), egui::StrokeKind::Inside);
+                            } else if in_rect {
+                                ui.painter().rect_filled(rect, CornerRadius::ZERO, p.selection.gamma_multiply(0.40));
+                            } else if row_selected {
+                                ui.painter().rect_filled(rect, CornerRadius::ZERO, p.selection.gamma_multiply(0.35));
+                            }
+                            if let Some((r0, r1, c0, c1)) = sel_rect {
+                                if (r0 != r1 || c0 != c1) && in_rect {
+                                    let edge = Stroke::new(1.0_f32, p.accent.gamma_multiply(0.75));
+                                    if vr == r0 {
+                                        ui.painter().hline(rect.x_range(), rect.top() + 0.5, edge);
+                                    }
+                                    if vr == r1 {
+                                        ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, edge);
+                                    }
+                                    if ci == c0 {
+                                        ui.painter().vline(rect.left() + 0.5, rect.y_range(), edge);
+                                    }
+                                    if ci == c1 {
+                                        ui.painter().vline(rect.right() - 0.5, rect.y_range(), edge);
+                                    }
+                                }
                             }
                             if let Some((er, ec, buf)) = self.editing.as_mut() {
                                 if *er == dr && *ec as usize == ci {
-                                    let te = ui.add(egui::TextEdit::singleline(buf).font(FontId::monospace(12.5)).frame(false).desired_width(rect.width() - 8.0));
+                                    let mut te_out = egui::TextEdit::singleline(buf).font(FontId::monospace(12.5)).frame(false).desired_width(rect.width() - 8.0).show(ui);
+                                    let te = &te_out.response;
                                     if !te.has_focus() && !te.lost_focus() {
                                         te.request_focus();
+                                        let end = te_out.galley.end().ccursor;
+                                        te_out.state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+                                        te_out.state.store(ui.ctx(), te.id);
                                     }
                                     let (enter, esc) = ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
                                     if esc {
@@ -736,8 +945,13 @@ impl ResultView {
                             if row_deleted {
                                 ui.painter().hline(rect.x_range().shrink(4.0), rect.center().y, Stroke::new(1.0_f32, p.danger.gamma_multiply(0.7)));
                             }
-                            if resp.clicked() {
+                            if primary_pressed && !menu_open && resp.is_pointer_button_down_on() {
+                                cell_pressed = Some((vr, ci, shift_down));
+                            } else if resp.clicked() {
                                 clicked = Some((vr, ci));
+                            }
+                            if dragging && pointer_pos.is_some_and(|pos| rect.contains(pos)) {
+                                drag_to = Some((vr, ci));
                             }
                             if resp.double_clicked() && editable && !row_deleted {
                                 start_edit = Some((vr, ci));
@@ -796,10 +1010,12 @@ impl ResultView {
         // a click anywhere outside the table and its toolbar (another panel,
         // the editor, empty space) clears the selected cell and rows
         let table_rect = egui::Rect::from_min_size(table_out.inner_rect.min, table_out.content_size.min(table_out.inner_rect.size()));
-        let menu_open = ui.ctx().is_context_menu_open() || ui.ctx().memory(|m| m.any_popup_open());
         let pressed_outside = ui.input(|i| (i.pointer.primary_pressed() || i.pointer.secondary_pressed()) && i.pointer.interact_pos().is_some_and(|pos| !table_rect.contains(pos) && !toolbar_rect.contains(pos)));
         if pressed_outside && !menu_open && self.editing.is_none() {
             self.clear_selection();
+        }
+        if !primary_down {
+            self.dragging_cells = false;
         }
 
         if let Some(ci) = header_click {
@@ -833,21 +1049,31 @@ impl ResultView {
                 self.anchor = Some(vr);
             }
             self.selected = Some((vr, self.selected.map(|s| s.1).unwrap_or(0)));
+            self.cell_anchor = self.selected;
             ui.ctx().memory_mut(|m| {
                 if let Some(id) = m.focused() {
                     m.surrender_focus(id);
                 }
             });
         }
-        if let Some(sel) = clicked {
-            self.selected_rows.clear();
-            self.anchor = Some(sel.0);
-            self.selected = Some(sel);
+        if let Some((vr, ci, extend)) = cell_pressed {
+            self.select_cell(vr, ci, extend);
+            self.dragging_cells = true;
             ui.ctx().memory_mut(|m| {
                 if let Some(id) = m.focused() {
                     m.surrender_focus(id);
                 }
             });
+        } else if let Some(sel) = clicked {
+            self.select_cell(sel.0, sel.1, shift_down);
+            ui.ctx().memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+            });
+        }
+        if let Some((vr, ci)) = drag_to {
+            self.selected = Some((vr, ci));
         }
         if let Some((vr, ci)) = start_edit {
             let dr = self.order[vr];
@@ -907,6 +1133,8 @@ impl ResultView {
         self.inserted_from = None;
         self.selected_rows.clear();
         self.selected = None;
+        self.cell_anchor = None;
+        self.dragging_cells = false;
         let width = self.columns.len();
         let mut rs = ResultSet::with_capacity(width, self.data.rows());
         for r in 0..self.data.rows() as u32 {
@@ -1123,6 +1351,72 @@ impl ResultView {
             }
         }
     }
+}
+
+fn tsv_field(v: &str) -> std::borrow::Cow<'_, str> {
+    if v.contains(['\t', '\n', '\r', '"']) {
+        format!("\"{}\"", v.replace('"', "\"\"")).into()
+    } else {
+        v.into()
+    }
+}
+
+fn parse_tsv(text: &str) -> Vec<Vec<String>> {
+    let text = text.strip_suffix("\r\n").or_else(|| text.strip_suffix('\n')).unwrap_or(text);
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut field = String::new();
+    let mut in_quotes = false;
+    let mut at_field_start = true;
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if in_quotes {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                    field.push('"');
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                field.push(c);
+            }
+        } else {
+            match c {
+                '"' if at_field_start => {
+                    in_quotes = true;
+                    at_field_start = false;
+                }
+                '\t' => {
+                    row.push(std::mem::take(&mut field));
+                    at_field_start = true;
+                }
+                '\r' => {
+                    if chars.peek() == Some(&'\n') {
+                        chars.next();
+                    }
+                    row.push(std::mem::take(&mut field));
+                    rows.push(std::mem::take(&mut row));
+                    at_field_start = true;
+                }
+                '\n' => {
+                    row.push(std::mem::take(&mut field));
+                    rows.push(std::mem::take(&mut row));
+                    at_field_start = true;
+                }
+                _ => {
+                    field.push(c);
+                    at_field_start = false;
+                }
+            }
+        }
+    }
+    row.push(field);
+    rows.push(row);
+    rows
 }
 
 fn first_line(v: &str, max_chars: usize) -> String {
@@ -1374,5 +1668,173 @@ mod tests {
     fn grouping() {
         assert_eq!(group(1234567), "1,234,567");
         assert_eq!(group(12), "12");
+    }
+
+    #[test]
+    fn range_selection_and_tsv_copy() {
+        let mut g = three_rows();
+        g.rebuild_order();
+        // select (0, 0) then Shift+Down, Shift+Right, Shift+Right -> 2x3 block
+        g.select_cell(0, 0, false);
+        assert_eq!(g.selected_rect(), Some((0, 0, 0, 0)));
+        assert_eq!(g.copy_selection_text().as_deref(), Some("1"));
+
+        g.move_selection(1, 0, true);
+        g.move_selection(0, 1, true);
+        g.move_selection(0, 1, true);
+        assert_eq!(g.selected_rect(), Some((0, 1, 0, 2)));
+
+        // edited cells and NULLs are reflected in the copied TSV
+        g.set_cell(0, 1, Some("a\t1".into()));
+        g.set_cell(1, 2, None);
+        assert_eq!(g.copy_selection_text().as_deref(), Some("1\t\"a\t1\"\t5\n2\tb\t"));
+
+        // reversed anchor (bottom-right to top-left) yields the same rectangle
+        g.select_cell(2, 2, false);
+        g.select_cell(1, 0, true);
+        assert_eq!(g.selected_rect(), Some((1, 2, 0, 2)));
+        assert_eq!(g.copy_selection_text().as_deref(), Some("2\tb\t\n3\tc\t5"));
+
+        // plain arrow collapses the range back to a single cell
+        g.move_selection(-1, 0, false);
+        assert_eq!(g.selected_rect(), Some((0, 0, 0, 0)));
+    }
+
+    #[test]
+    fn tabular_paste_updates_block() {
+        let mut g = three_rows();
+        g.rebuild_order();
+        g.select_cell(0, 1, false);
+        // 3x2 TSV block with CRLF and trailing newline (as Excel/Sheets produce)
+        let (written, skipped) = g.paste_tsv("alpha\t10\r\n\"beta\t2\"\t20\r\n<null>\t30\r\n");
+        assert_eq!((written, skipped), (6, 0));
+        assert_eq!(g.row_count(), 3);
+        assert_eq!(g.selected_rect(), Some((0, 2, 1, 2)));
+        assert_eq!(g.cell(0, 1), Some("alpha"));
+        assert_eq!(g.cell(0, 2), Some("10"));
+        assert_eq!(g.cell(1, 1), Some("beta\t2"));
+        assert_eq!(g.cell(1, 2), Some("20"));
+        assert_eq!(g.cell(2, 1), None);
+        assert_eq!(g.cell(2, 2), Some("30"));
+        assert_eq!(
+            g.update_statements().unwrap(),
+            vec![
+                "UPDATE public.t SET name = 'alpha', qty = 10 WHERE id = 1",
+                "UPDATE public.t SET name = 'beta\t2', qty = 20 WHERE id = 2",
+                "UPDATE public.t SET name = NULL, qty = 30 WHERE id = 3",
+            ]
+        );
+    }
+
+    #[test]
+    fn tabular_paste_appends_rows_past_bottom() {
+        let mut g = three_rows();
+        g.rebuild_order();
+        // start at last row (vr = 2, col = 0) and paste 3 rows -> appends 2 new `+` rows
+        g.select_cell(2, 0, false);
+        let (written, skipped) = g.paste_tsv("3\tgamma\t30\n\tdelta\t40\n\tepsilon\t50\n");
+        assert_eq!((written, skipped), (9, 0));
+        assert_eq!(g.inserted_from, Some(3));
+        assert_eq!(g.order.len(), 5);
+        assert_eq!(g.row_count(), 5);
+        assert_eq!(g.selected_rect(), Some((2, 4, 0, 2)));
+        // empty cells on newly appended rows stay NULL so table defaults apply
+        assert_eq!(g.cell(3, 0), None);
+        assert_eq!(g.cell(3, 1), Some("delta"));
+        assert_eq!(g.cell(3, 2), Some("40"));
+        assert_eq!(g.cell(4, 0), None);
+        assert_eq!(g.cell(4, 1), Some("epsilon"));
+        assert_eq!(g.cell(4, 2), Some("50"));
+        assert_eq!(
+            g.update_statements().unwrap(),
+            vec![
+                "UPDATE public.t SET name = 'gamma', qty = 30 WHERE id = 3",
+                "INSERT INTO public.t (name, qty) VALUES ('delta', 40)",
+                "INSERT INTO public.t (name, qty) VALUES ('epsilon', 50)",
+            ]
+        );
+    }
+
+    #[test]
+    fn tabular_paste_clamps_right_edge_and_respects_guards() {
+        // right-edge clamping: extra columns past col_count are ignored safely
+        let mut g = three_rows();
+        g.rebuild_order();
+        g.select_cell(0, 2, false);
+        let (written, skipped) = g.paste_tsv("99\textra1\textra2\n88\textra3");
+        assert_eq!((written, skipped), (2, 0));
+        assert_eq!(g.cell(0, 2), Some("99"));
+        assert_eq!(g.cell(1, 2), Some("88"));
+        assert_eq!(g.selected_rect(), Some((0, 1, 2, 2)));
+
+        // non-editable grid: paste is a no-op
+        let mut ro = three_rows();
+        ro.edit_target = None;
+        ro.rebuild_order();
+        ro.select_cell(0, 0, false);
+        assert_eq!(ro.paste_tsv("9\tx\t99\n10\ty\t100"), (0, 0));
+        assert_eq!(ro.row_count(), 3);
+        assert!(!ro.has_changes());
+
+        // ClickHouse key_locked cells on stored rows are skipped, while other cells and new rows are written
+        let cols = vec![ColumnMeta::new("id", "UInt64"), ColumnMeta::new("name", "String")];
+        let mut ch = ResultView::new("r".into(), cols, Dialect::ClickHouse, 2);
+        let mut rs = ResultSet::new(2);
+        rs.push(Some("1"));
+        rs.push(Some("old"));
+        ch.append(rs);
+        ch.elapsed = Some(Duration::from_millis(1));
+        ch.edit_target = Some(EditTarget { qualified: "db.t".into(), pk_cols: vec![0], numeric: vec![true, false] });
+        ch.rebuild_order();
+        ch.select_cell(0, 0, false);
+        let (written, skipped) = ch.paste_tsv("999\tupdated\n2\tinserted");
+        assert_eq!((written, skipped), (3, 1));
+        assert_eq!(ch.cell(0, 0), Some("1")); // sort key stayed locked
+        assert_eq!(ch.cell(0, 1), Some("updated"));
+        assert_eq!(ch.cell(1, 0), Some("2")); // new row is not key_locked
+        assert_eq!(ch.cell(1, 1), Some("inserted"));
+    }
+
+    #[test]
+    fn paste_append_does_not_bump_widths_gen_or_reset_scroll() {
+        let ctx = egui::Context::default();
+        let _ = crate::theme::install_fonts(&ctx, "", "");
+        let p = crate::theme::preset(crate::theme::ThemeKind::Dark);
+        let mut g = three_rows();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let _ = g.show(ui, p);
+            });
+        });
+        let gen_before = g.widths_gen;
+        g.select_cell(2, 0, false);
+        g.paste_tsv("3\tgamma\t30\n\tdelta\t40\n\tepsilon\t50");
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let _ = g.show(ui, p);
+            });
+        });
+        assert_eq!(g.widths_gen, gen_before, "appending rows on paste must not change TableBuilder id_salt");
+        assert_eq!(g.scroll_to_row, None, "pasting rows must not hijack scroll position");
+    }
+
+    #[test]
+    fn typing_on_selected_cell_starts_inline_edit() {
+        let ctx = egui::Context::default();
+        let _ = crate::theme::install_fonts(&ctx, "", "");
+        let p = crate::theme::preset(crate::theme::ThemeKind::Dark);
+        let mut g = three_rows();
+        g.rebuild_order();
+        g.select_cell(1, 1, false);
+        let input = egui::RawInput {
+            events: vec![egui::Event::Text("h".into())],
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let _ = g.show(ui, p);
+            });
+        });
+        assert_eq!(g.editing, Some((1, 1, "h".to_string())));
     }
 }

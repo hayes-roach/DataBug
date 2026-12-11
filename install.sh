@@ -59,6 +59,30 @@ fetch_quiet() {
   elif command -v wget >/dev/null 2>&1; then wget -qO- "$1"
   else return 1; fi
 }
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print tolower($1)}'
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print tolower($1)}'
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | awk '{print tolower($NF)}'
+  else fail "sha256sum, shasum, or openssl is required to verify the download"; fi
+}
+verify_sha256() {
+  file="$1"
+  asset="$2"
+  sums="$TMP/SHA256SUMS.txt"
+  fetch_quiet "$BASE/SHA256SUMS.txt" > "$sums" || fail "Couldn't download SHA256SUMS.txt to verify the download"
+  want=$(awk -v name="$asset" '{
+    sub(/\r$/, "")
+    fname = $2
+    sub(/^\*/, "", fname)
+    if (fname == name) { print tolower($1); exit }
+  }' "$sums")
+  case "$want" in
+    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+    *) fail "No valid SHA-256 checksum for $asset in SHA256SUMS.txt. Nothing was installed." ;;
+  esac
+  got=$(sha256_file "$file")
+  [ "$got" = "$want" ] || fail "The download is damaged or was changed (its checksum does not match the release). Nothing was installed."
+}
 
 # Ask which folder to install into, showing the default; Enter keeps it.
 # Asks only on a terminal (it reads /dev/tty, so `curl … | sh` works);
@@ -175,6 +199,7 @@ case "$(uname -s)" in
     fi
     plan "$CURRENT"
     fetch "$BASE/DataBug-macos-universal.zip" "$TMP/databug.zip"
+    verify_sha256 "$TMP/databug.zip" "DataBug-macos-universal.zip"
     ditto -x -k "$TMP/databug.zip" "$TMP/x"
     APP=$(find "$TMP/x" -maxdepth 3 -name DataBug.app -type d | head -1)
     [ -n "$APP" ] || fail "DataBug.app not found in the download"
@@ -256,6 +281,7 @@ case "$(uname -s)" in
     fi
     plan "$CURRENT"
     fetch "$BASE/DataBug-linux-x86_64.tar.gz" "$TMP/databug.tar.gz"
+    verify_sha256 "$TMP/databug.tar.gz" "DataBug-linux-x86_64.tar.gz"
     tar xzf "$TMP/databug.tar.gz" -C "$TMP"
     DATABUG_BIN_DIR="$BIN" sh "$TMP/DataBug/install.sh"
     [ -n "$CURRENT" ] && say "Updated from $CURRENT. Restart DataBug if it's open to use the new version."

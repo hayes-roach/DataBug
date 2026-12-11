@@ -4260,7 +4260,7 @@ impl DataBugApp {
                 let dir = self.store.data_dir().join("attachments").join(safe(&r.doc_id));
                 let path = dir.join(safe(&r.name).trim_start_matches('.'));
                 match std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, &bytes)) {
-                    Ok(()) => crate::update::open_page(&path.to_string_lossy()),
+                    Ok(()) => crate::update::open_local_file(&path),
                     Err(e) => self.toast(format!("Couldn't save {}: {e}", r.name)),
                 }
             }

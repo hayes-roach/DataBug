@@ -22,11 +22,67 @@ pub fn current_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// A dot-separated SemVer pre-release identifier.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PreId {
+    Numeric(u64),
+    AlphaNum(String),
+}
+
+/// Parsed semantic version with SemVer 2.0.0 precedence ordering.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Version {
+    pub major: u64,
+    pub minor: u64,
+    pub patch: u64,
+    pub prerelease: Vec<PreId>,
+}
+
+impl Version {
+    pub const ZERO: Self = Self { major: 0, minor: 0, patch: 0, prerelease: Vec::new() };
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)?;
+        if !self.prerelease.is_empty() {
+            f.write_str("-")?;
+            for (i, id) in self.prerelease.iter().enumerate() {
+                if i > 0 {
+                    f.write_str(".")?;
+                }
+                match id {
+                    PreId::Numeric(n) => write!(f, "{n}")?,
+                    PreId::AlphaNum(s) => f.write_str(s)?,
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Ord for Version {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        (self.major, self.minor, self.patch).cmp(&(other.major, other.minor, other.patch)).then_with(|| match (self.prerelease.is_empty(), other.prerelease.is_empty()) {
+            (true, true) => std::cmp::Ordering::Equal,
+            (true, false) => std::cmp::Ordering::Greater,
+            (false, true) => std::cmp::Ordering::Less,
+            (false, false) => self.prerelease.cmp(&other.prerelease),
+        })
+    }
+}
+
+impl PartialOrd for Version {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Release {
     /// Tag as published, e.g. `v0.2.0`.
     pub tag: String,
-    pub version: (u64, u64, u64),
+    pub version: Version,
     pub notes: String,
     pub page: String,
     /// (file name, download URL)
@@ -37,8 +93,7 @@ pub struct Release {
 
 impl Release {
     pub fn version_string(&self) -> String {
-        let (a, b, c) = self.version;
-        format!("{a}.{b}.{c}")
+        self.version.to_string()
     }
 
     fn asset(&self, name: &str) -> Option<&str> {
@@ -46,15 +101,40 @@ impl Release {
     }
 }
 
-/// `v1.2.3`, `1.2`, `1.2.3-beta` → (1, 2, 3); anything else → None.
-pub fn parse_version(s: &str) -> Option<(u64, u64, u64)> {
+/// Parse `v1.2.3`, `1.2`, `1.2.3-beta.1`, `1.2.3+build` into a [`Version`]; anything else → `None`.
+pub fn parse_version(s: &str) -> Option<Version> {
     let s = s.trim().trim_start_matches(['v', 'V']);
-    let core = s.split(['-', '+']).next()?;
+    let without_build = s.split('+').next()?;
+    let (core, pre_str) = match without_build.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (without_build, None),
+    };
     let mut it = core.split('.');
-    let a = it.next()?.parse().ok()?;
-    let b = it.next().unwrap_or("0").parse().ok()?;
-    let c = it.next().unwrap_or("0").parse().ok()?;
-    Some((a, b, c))
+    let major = it.next()?.parse().ok()?;
+    let minor = it.next().unwrap_or("0").parse().ok()?;
+    let patch = it.next().unwrap_or("0").parse().ok()?;
+    if it.next().is_some() {
+        return None;
+    }
+    let prerelease = match pre_str {
+        None => Vec::new(),
+        Some("") => return None,
+        Some(p) => {
+            let mut ids = Vec::new();
+            for part in p.split('.') {
+                if part.is_empty() {
+                    return None;
+                }
+                if part.bytes().all(|b| b.is_ascii_digit()) {
+                    ids.push(PreId::Numeric(part.parse().ok()?));
+                } else {
+                    ids.push(PreId::AlphaNum(part.to_string()));
+                }
+            }
+            ids
+        }
+    };
+    Some(Version { major, minor, patch, prerelease })
 }
 
 /// Where the release information comes from. `DATABUG_UPDATE_URL` points
@@ -65,7 +145,20 @@ fn latest_url() -> String {
 
 fn curl() -> Command {
     let mut c = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
-    c.args(["--fail", "--silent", "--show-error", "--location", "--max-time", "600", "--retry", "2"]);
+    c.args([
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--location",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--max-time",
+        "600",
+        "--retry",
+        "2",
+    ]);
     c.arg("--user-agent").arg(format!("DataBug/{}", current_version()));
     #[cfg(windows)]
     {
@@ -76,7 +169,7 @@ fn curl() -> Command {
 }
 
 fn fetch_text(url: &str) -> Result<String, String> {
-    let out = curl().arg("--header").arg("Accept: application/vnd.github+json").arg(url).output().map_err(|e| format!("Couldn't run curl to check for updates: {e}"))?;
+    let out = curl().arg("--header").arg("Accept: application/vnd.github+json").arg("--").arg(url).output().map_err(|e| format!("Couldn't run curl to check for updates: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         return Err(format!("Couldn't reach GitHub: {}", err.trim().lines().last().unwrap_or("request failed")));
@@ -87,8 +180,12 @@ fn fetch_text(url: &str) -> Result<String, String> {
 /// Download `url` to `to`, reporting how far it got (bytes so far, and the
 /// fraction when the size is known) about four times a second.
 fn download_progress(url: &str, to: &Path, size: Option<u64>, progress: &dyn Fn(u64, Option<f32>)) -> Result<(), String> {
+    download_progress_with(curl(), url, to, size, progress)
+}
+
+fn download_progress_with(mut cmd: Command, url: &str, to: &Path, size: Option<u64>, progress: &dyn Fn(u64, Option<f32>)) -> Result<(), String> {
     let _ = std::fs::remove_file(to);
-    let mut child = curl().arg("--output").arg(to).arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped()).spawn().map_err(|e| format!("Couldn't run curl: {e}"))?;
+    let mut child = cmd.arg("--output").arg(to).arg("--").arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped()).spawn().map_err(|e| format!("Couldn't run curl: {e}"))?;
     loop {
         let got = std::fs::metadata(to).map(|m| m.len()).unwrap_or(0);
         progress(got, size.filter(|&s| s > 0).map(|s| (got as f32 / s as f32).min(1.0)));
@@ -111,7 +208,7 @@ fn download_progress(url: &str, to: &Path, size: Option<u64>, progress: &dyn Fn(
 }
 
 fn download(url: &str, to: &Path) -> Result<(), String> {
-    let out = curl().arg("--output").arg(to).arg(url).output().map_err(|e| format!("Couldn't run curl: {e}"))?;
+    let out = curl().arg("--output").arg(to).arg("--").arg(url).output().map_err(|e| format!("Couldn't run curl: {e}"))?;
     if out.status.success() {
         Ok(())
     } else {
@@ -142,7 +239,7 @@ pub fn parse_release(json: &str) -> Result<Release, String> {
 /// The latest release if it's newer than this build.
 pub fn check() -> Result<Option<Release>, String> {
     let r = parse_release(&fetch_text(&latest_url())?)?;
-    let current = parse_version(current_version()).unwrap_or((0, 0, 0));
+    let current = parse_version(current_version()).unwrap_or(Version::ZERO);
     Ok((r.version > current).then_some(r))
 }
 
@@ -228,10 +325,59 @@ pub fn remove_old_downloads() {
 fn remove_old_downloads_in(tmp: &Path) {
     let Ok(entries) = std::fs::read_dir(tmp) else { return };
     for e in entries.flatten() {
-        if e.file_name().to_string_lossy().starts_with("databug-update-") && e.path().is_dir() {
+        if e.file_name().to_string_lossy().starts_with("databug-update-") && e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
             let _ = std::fs::remove_dir_all(e.path());
         }
     }
+}
+
+fn random_hex_16() -> String {
+    #[cfg(unix)]
+    {
+        use std::io::Read as _;
+        let mut buf = [0u8; 16];
+        if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
+            if f.read_exact(&mut buf).is_ok() {
+                return buf.iter().map(|b| format!("{b:02x}")).collect();
+            }
+        }
+    }
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let mut h1 = RandomState::new().build_hasher();
+    h1.write_u32(std::process::id());
+    h1.write_u64(n);
+    h1.write_u128(nanos);
+    let mut h2 = RandomState::new().build_hasher();
+    h2.write_u64(h1.finish());
+    h2.write_u128(nanos ^ 0x9e37_79b9_7f4a_7c15);
+    format!("{:016x}{:016x}", h1.finish(), h2.finish())
+}
+
+fn create_dir_0700(path: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(path)
+}
+
+fn create_private_temp_dir_in(base: &Path) -> Result<PathBuf, String> {
+    for _ in 0..16 {
+        let dir = base.join(format!("databug-update-{}", random_hex_16()));
+        match create_dir_0700(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Couldn't create {}: {e}", dir.display())),
+        }
+    }
+    Err("Couldn't create a private temporary directory for the update".into())
 }
 
 fn asset_name() -> Option<&'static str> {
@@ -281,8 +427,7 @@ pub fn install(r: &Release, progress: &dyn Fn(&str, Option<f32>)) -> Result<Inst
     }
     let name = asset_name().ok_or("There's no download for this platform yet")?;
     let url = r.asset(name).ok_or_else(|| format!("The release has no {name}"))?;
-    let dir = std::env::temp_dir().join(format!("databug-update-{}", r.version_string()));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    let dir = create_private_temp_dir_in(&std::env::temp_dir())?;
     let file = dir.join(name);
 
     let size = r.sizes.iter().find(|(n, _)| n == name).map(|(_, s)| *s);
@@ -330,28 +475,7 @@ fn relaunch_wanted() -> bool {
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn install_mac(app: &Path, zip: &Path, dir: &Path, progress: &dyn Fn(&str, Option<f32>)) -> Result<Installed, String> {
-    let parent = app.parent().ok_or("Can't find the folder DataBug.app is in")?;
-    let probe = parent.join(".databug-update-check");
-    std::fs::write(&probe, b"").map_err(|_| format!("DataBug can't write to {}. Move DataBug.app to a folder you can change (like Applications), or update from the release page.", parent.display()))?;
-    let _ = std::fs::remove_file(&probe);
-    let unpacked = dir.join("unpacked");
-    let _ = std::fs::remove_dir_all(&unpacked);
-    run(Command::new("ditto").arg("-x").arg("-k").arg(zip).arg(&unpacked), "Couldn't unpack the update")?;
-    let new_app = find_named(&unpacked, "DataBug.app", 3).ok_or("The download doesn't contain DataBug.app")?;
-    // macOS checks a new app's signature and notarization the first time it
-    // opens, which left a long pause with nothing on screen after the
-    // restart: do it now, while this window still shows what's happening
-    progress("Checking the new version…", None);
-    let _ = Command::new("codesign").arg("--verify").arg("--deep").arg(&new_app).output();
-    let _ = Command::new("spctl").arg("--assess").arg("--type").arg("execute").arg(&new_app).output();
-    progress("Installing…", None);
-    // A helper waits for DataBug to quit, swaps the app (keeping the old one
-    // until the new one is in place) and opens the new version.
-    let script = dir.join("swap.sh");
-    std::fs::write(
-        &script,
-        r#"#!/bin/sh
+const SWAP_SCRIPT: &str = r#"#!/bin/sh
 set -u
 PID="$1"; APP="$2"; NEW="$3"; OPEN="$4"
 case "$APP" in *.app) ;; *) exit 1 ;; esac
@@ -367,17 +491,35 @@ xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 # a new icon shows in Finder and the Dock only once macOS re-reads the bundle
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" 2>/dev/null || true
-# keep one DataBug: remove other copies in the Applications folders
-for other in /Applications/DataBug.app "$HOME/Applications/DataBug.app"; do
-  [ -d "$other" ] && [ "$other" != "$APP" ] || continue
-  id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$other/Contents/Info.plist" 2>/dev/null || true)
-  [ "$id" = "dev.databug.DataBug" ] && rm -rf "$other"
-done
 [ "$OPEN" = 1 ] && open "$APP"
 exit 0
-"#,
-    )
-    .map_err(|e| e.to_string())?;
+"#;
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn verify_mac_app(app: &Path) -> Result<(), String> {
+    run(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(app), "The update's code signature could not be verified")?;
+    run(Command::new("spctl").args(["--assess", "--type", "execute"]).arg(app), "The update failed macOS Gatekeeper assessment")?;
+    Ok(())
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn install_mac(app: &Path, zip: &Path, dir: &Path, progress: &dyn Fn(&str, Option<f32>)) -> Result<Installed, String> {
+    let parent = app.parent().ok_or("Can't find the folder DataBug.app is in")?;
+    let probe = parent.join(".databug-update-check");
+    std::fs::write(&probe, b"").map_err(|_| format!("DataBug can't write to {}. Move DataBug.app to a folder you can change (like Applications), or update from the release page.", parent.display()))?;
+    let _ = std::fs::remove_file(&probe);
+    let unpacked = dir.join("unpacked");
+    let _ = std::fs::remove_dir_all(&unpacked);
+    run(Command::new("ditto").arg("-x").arg("-k").arg(zip).arg(&unpacked), "Couldn't unpack the update")?;
+    let new_app = find_named(&unpacked, "DataBug.app", 3).ok_or("The download doesn't contain DataBug.app")?;
+    // Verify code signature and Gatekeeper notarization before replacing the running app.
+    progress("Checking the new version…", None);
+    verify_mac_app(&new_app)?;
+    progress("Installing…", None);
+    // A helper waits for DataBug to quit, swaps the app (keeping the old one
+    // until the new one is in place) and opens the new version.
+    let script = dir.join("swap.sh");
+    std::fs::write(&script, SWAP_SCRIPT).map_err(|e| e.to_string())?;
     Command::new("/bin/sh")
         .arg(&script)
         .arg(std::process::id().to_string())
@@ -447,8 +589,23 @@ fn find_named(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
     None
 }
 
-/// Open the release page in the browser.
+/// Check that `url` is a well-formed `https://` URL with a host and no control/whitespace characters.
+pub fn is_valid_https_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    if url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    !authority.is_empty() && !authority.starts_with(':')
+}
+
+/// Open an `https://` release page in the browser. Non-`https://` URLs are rejected.
 pub fn open_page(url: &str) {
+    if !is_valid_https_url(url) {
+        return;
+    }
     let _ = if cfg!(target_os = "macos") {
         Command::new("open").arg(url).spawn()
     } else if cfg!(windows) {
@@ -458,37 +615,100 @@ pub fn open_page(url: &str) {
     };
 }
 
+/// Open a locally saved file with the system's default application.
+pub fn open_local_file(path: &Path) {
+    let _ = if cfg!(target_os = "macos") {
+        Command::new("open").arg(path).spawn()
+    } else if cfg!(windows) {
+        Command::new("explorer").arg(path).spawn()
+    } else {
+        Command::new("xdg-open").arg(path).spawn()
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn curl_enforces_https_only_protocols() {
+        let cmd = curl();
+        let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        let has_pair = |flag: &str, val: &str| args.windows(2).any(|w| w[0] == flag && w[1] == val);
+        assert!(has_pair("--proto", "=https"), "missing --proto =https in {args:?}");
+        assert!(has_pair("--proto-redir", "=https"), "missing --proto-redir =https in {args:?}");
+    }
+
+    #[test]
     fn downloads_report_their_progress() {
-        let dir = std::env::temp_dir().join(format!("databug-dl-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = create_private_temp_dir_in(&std::env::temp_dir()).unwrap();
         let src = dir.join("src.bin");
         std::fs::write(&src, vec![7u8; 3 * 1024 * 1024]).unwrap();
         let to = dir.join("out.bin");
         let seen = std::sync::Mutex::new(Vec::new());
         let url = format!("file://{}", src.display());
-        download_progress(&url, &to, Some(3 * 1024 * 1024), &|got, frac| seen.lock().unwrap().push((got, frac))).unwrap();
+        // Production curl() must refuse file:// because of --proto =https.
+        assert!(download_progress(&url, &to, Some(3 * 1024 * 1024), &|_, _| {}).is_err());
+        // Progress tracking itself still works with an unrestricted curl command.
+        let mut raw_curl = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
+        raw_curl.args(["--fail", "--silent", "--show-error"]);
+        download_progress_with(raw_curl, &url, &to, Some(3 * 1024 * 1024), &|got, frac| seen.lock().unwrap().push((got, frac))).unwrap();
         let seen = seen.into_inner().unwrap();
         assert_eq!(std::fs::metadata(&to).unwrap().len(), 3 * 1024 * 1024);
         assert!(seen.iter().all(|(_, f)| f.map(|f| (0.0..=1.0).contains(&f)).unwrap_or(false)));
         assert_eq!(seen.last().map(|(g, f)| (*g, *f)), Some((3 * 1024 * 1024, Some(1.0))));
         // a failing download says so
-        assert!(download_progress(&format!("file://{}/missing", dir.display()), &dir.join("x"), None, &|_, _| {}).is_err());
+        let mut raw_curl2 = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
+        raw_curl2.args(["--fail", "--silent", "--show-error"]);
+        assert!(download_progress_with(raw_curl2, &format!("file://{}/missing", dir.display()), &dir.join("x"), None, &|_, _| {}).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
+    fn private_temp_dir_creation_and_permissions() {
+        let base = create_private_temp_dir_in(&std::env::temp_dir()).unwrap();
+        let d1 = create_private_temp_dir_in(&base).unwrap();
+        let d2 = create_private_temp_dir_in(&base).unwrap();
+        assert_ne!(d1, d2);
+        assert!(d1.file_name().unwrap().to_string_lossy().starts_with("databug-update-"));
+        assert!(d2.file_name().unwrap().to_string_lossy().starts_with("databug-update-"));
+        assert!(d1.is_dir());
+
+        // Refuses pre-existing directory.
+        assert!(create_dir_0700(&d1).is_err());
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{symlink, PermissionsExt};
+            let mode = std::fs::metadata(&d1).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o700, "expected 0700 permissions, got {mode:o}");
+
+            // Refuses pre-existing symlink (both live and dangling).
+            let live_link = base.join("databug-update-live-link");
+            symlink(&d1, &live_link).unwrap();
+            assert!(create_dir_0700(&live_link).is_err());
+
+            let dangling_link = base.join("databug-update-dangling-link");
+            symlink(base.join("does-not-exist"), &dangling_link).unwrap();
+            assert!(create_dir_0700(&dangling_link).is_err());
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn old_downloads_are_removed() {
-        let tmp = std::env::temp_dir().join(format!("databug-cleanup-test-{}", std::process::id()));
+        let tmp = create_private_temp_dir_in(&std::env::temp_dir()).unwrap();
         for d in ["databug-update-0.8.2/unpacked", "databug-update-0.9.0", "other-app"] {
             std::fs::create_dir_all(tmp.join(d)).unwrap();
         }
         std::fs::write(tmp.join("databug-update-0.9.0/DataBug.zip"), b"x").unwrap();
         std::fs::write(tmp.join("databug-update-note.txt"), b"x").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            symlink(tmp.join("other-app"), tmp.join("databug-update-symlink")).unwrap();
+        }
         remove_old_downloads_in(&tmp);
         assert!(!tmp.join("databug-update-0.8.2").exists());
         assert!(!tmp.join("databug-update-0.9.0").exists());
@@ -499,11 +719,98 @@ mod tests {
 
     #[test]
     fn versions() {
-        assert_eq!(parse_version("v0.2.0"), Some((0, 2, 0)));
-        assert_eq!(parse_version("1.10"), Some((1, 10, 0)));
-        assert_eq!(parse_version("v2.0.1-beta.1"), Some((2, 0, 1)));
+        let v020 = parse_version("v0.2.0").unwrap();
+        assert_eq!((v020.major, v020.minor, v020.patch), (0, 2, 0));
+        assert!(v020.prerelease.is_empty());
+        assert_eq!(v020.to_string(), "0.2.0");
+
+        let v110 = parse_version("1.10").unwrap();
+        assert_eq!((v110.major, v110.minor, v110.patch), (1, 10, 0));
+
+        let v201b = parse_version("v2.0.1-beta.1").unwrap();
+        assert_eq!((v201b.major, v201b.minor, v201b.patch), (2, 0, 1));
+        assert_eq!(v201b.prerelease, vec![PreId::AlphaNum("beta".into()), PreId::Numeric(1)]);
+        assert_eq!(v201b.to_string(), "2.0.1-beta.1");
+
         assert_eq!(parse_version("latest"), None);
+        assert_eq!(parse_version(""), None);
+        assert_eq!(parse_version("v"), None);
+        assert_eq!(parse_version("1.2.3.4"), None);
+        assert_eq!(parse_version("1.2.3-"), None);
+        assert_eq!(parse_version("1.2.3-alpha..1"), None);
+        assert_eq!(parse_version("1.2.3-alpha."), None);
         assert!(parse_version("v0.10.0") > parse_version("v0.9.9"));
+        assert_eq!(parse_version("1.0.0+build.1"), parse_version("1.0.0+build.2"));
+    }
+
+    #[test]
+    fn version_prerelease_ordering() {
+        assert!(parse_version("v0.2.1-beta.1") < parse_version("v0.2.1"));
+        assert!(parse_version("v0.2.0") < parse_version("v0.2.1-beta.1"));
+        assert!(parse_version("1.0.0-1") < parse_version("1.0.0-alpha"));
+
+        let ordered = [
+            "v1.0.0-alpha",
+            "v1.0.0-alpha.1",
+            "v1.0.0-alpha.beta",
+            "v1.0.0-beta",
+            "v1.0.0-beta.2",
+            "v1.0.0-beta.11",
+            "v1.0.0-rc.1",
+            "v1.0.0",
+        ];
+        let parsed: Vec<Version> = ordered.iter().map(|s| parse_version(s).unwrap()).collect();
+        for w in parsed.windows(2) {
+            assert!(w[0] < w[1], "expected {} < {}", w[0], w[1]);
+        }
+    }
+
+    #[test]
+    fn https_url_validation() {
+        assert!(is_valid_https_url("https://github.com/hayes-roach/DataBug/releases/latest"));
+        assert!(is_valid_https_url("https://example.com"));
+        assert!(is_valid_https_url("https://example.com:8443/path?a=1#frag"));
+
+        for bad in [
+            "",
+            "http://github.com/hayes-roach/DataBug",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "smb://evil.example/share",
+            "-a",
+            "--help",
+            "-b /bin/sh",
+            "/Applications/Calculator.app",
+            "https://",
+            "https:///etc/passwd",
+            "https://?q=1",
+            "https://#frag",
+            "https://:443/path",
+            " https://example.com",
+            "https://example.com/a b",
+            "https://example.com/\nfoo",
+            "https://example.com/\0",
+        ] {
+            assert!(!is_valid_https_url(bad), "expected {bad:?} to be rejected");
+        }
+    }
+
+    #[test]
+    fn swap_script_does_not_delete_other_app_copies() {
+        assert!(!SWAP_SCRIPT.contains("/Applications/DataBug.app"));
+        assert!(!SWAP_SCRIPT.contains("HOME/Applications"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn verify_mac_app_fails_closed_on_unsigned_bundle() {
+        let dir = create_private_temp_dir_in(&std::env::temp_dir()).unwrap();
+        let fake_app = dir.join("DataBug.app");
+        std::fs::create_dir_all(fake_app.join("Contents/MacOS")).unwrap();
+        std::fs::write(fake_app.join("Contents/MacOS/databug"), b"not-a-signed-binary").unwrap();
+        assert!(verify_mac_app(&fake_app).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -514,7 +821,8 @@ mod tests {
                          {"name":"DataBug-macos-universal.zip","browser_download_url":"https://example.com/m"}]}"#,
         )
         .unwrap();
-        assert_eq!(r.version, (0, 3, 1));
+        assert_eq!(r.version, parse_version("0.3.1").unwrap());
+        assert_eq!(r.version_string(), "0.3.1");
         assert_eq!(r.asset("DataBug-macos-universal.zip"), Some("https://example.com/m"));
         assert!(r.asset("nope").is_none());
     }

@@ -1,13 +1,13 @@
 {
-    "version": "0.38.0",
+    "version": "0.39.0",
     "description": "Fast, native database client for SQL and NoSQL",
     "homepage": "https://hayes-roach.github.io/DataBug/",
     "license": "Apache-2.0",
     "notes": "Install with: scoop bucket add databug https://github.com/hayes-roach/DataBug; scoop install databug/databug. Update with scoop update databug.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/hayes-roach/DataBug/releases/download/v0.38.0/DataBug-windows-x86_64.zip",
-            "hash": "1602388f0da3dba853f9f9f6212b0e13e9dc6f99d4695071e4281a726ef15f0e"
+            "url": "https://github.com/hayes-roach/DataBug/releases/download/v0.39.0/DataBug-windows-x86_64.zip",
+            "hash": "1f8e11b908b34584b650144b598f15875d86eb38aba86b0ac3827fd5756c5a4e"
         }
     },
     "bin": [

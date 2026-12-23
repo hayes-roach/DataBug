@@ -2518,7 +2518,7 @@ impl DataBugApp {
                 ui.label(RichText::new(format!("You have {}. Your connections, settings and history are kept.", crate::update::current_version())).color(p.muted));
                 ui.add_space(6.0);
                 if !r.notes.trim().is_empty() {
-                    ui.label(RichText::new("What's new").color(p.muted));
+                    ui.label(RichText::new(format!("What's new since {}", crate::update::current_version())).color(p.muted));
                     egui::Frame::new().fill(p.raised).corner_radius(CornerRadius::same(6)).inner_margin(Margin::same(8)).show(ui, |ui| {
                         egui::ScrollArea::vertical().drag_to_scroll(false).max_height(200.0).auto_shrink([false, true]).show(ui, |ui| {
                             ui.label(RichText::new(r.notes.chars().take(6000).collect::<String>()).size(12.0));

@@ -205,6 +205,41 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: DataBug-*
+      # The release text: this version's CHANGELOG entries, then how to install
+      - name: Release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md?ref=$TAG" -H "Accept: application/vnd.github.raw" > CHANGELOG.md
+          # the lines between this version's heading and the next one
+          awk -v v="${TAG#v}" '/^## \[/ { on = index($0, "## [" v "]") == 1; next } on' CHANGELOG.md | sed -e '/./,$!d' > changes.md
+          {
+            if [ -s changes.md ]; then
+              echo "## What's new"
+              echo
+              sed 's/^### /#### /' changes.md
+              echo
+            fi
+            cat <<'INSTALL'
+          ## Install
+
+          **macOS** — open `DataBug-macos-universal.dmg` and drag DataBug to Applications, or run:
+          ```
+          curl -fsSL https://raw.githubusercontent.com/hayes-roach/DataBug/main/install.sh | sh
+          ```
+          **Windows** — run `DataBug-windows-x86_64-setup.exe`, or in PowerShell:
+          ```
+          irm https://raw.githubusercontent.com/hayes-roach/DataBug/main/install.ps1 | iex
+          ```
+          **Linux** — run:
+          ```
+          curl -fsSL https://raw.githubusercontent.com/hayes-roach/DataBug/main/install.sh | sh
+          ```
+          or extract `DataBug-linux-x86_64.tar.gz` and run `DataBug/install.sh`.
+          INSTALL
+          } > notes.md
+          cat notes.md
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ env.TAG }}
@@ -212,22 +247,7 @@ jobs:
             DataBug-*
             SHA256SUMS.txt
           generate_release_notes: true
-          body: |
-            ## Install
-
-            **macOS** — open `DataBug-macos-universal.dmg` and drag DataBug to Applications, or run:
-            ```
-            curl -fsSL https://raw.githubusercontent.com/hayes-roach/DataBug/main/install.sh | sh
-            ```
-            **Windows** — run `DataBug-windows-x86_64-setup.exe`, or in PowerShell:
-            ```
-            irm https://raw.githubusercontent.com/hayes-roach/DataBug/main/install.ps1 | iex
-            ```
-            **Linux** — run:
-            ```
-            curl -fsSL https://raw.githubusercontent.com/hayes-roach/DataBug/main/install.sh | sh
-            ```
-            or extract `DataBug-linux-x86_64.tar.gz` and run `DataBug/install.sh`.
+          body_path: notes.md
 
   # Point the package manager manifests (Homebrew tap, Scoop bucket, WinGet)
   # at this release: .github/scripts/packages.py writes the new

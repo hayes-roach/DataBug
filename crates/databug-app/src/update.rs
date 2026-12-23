@@ -236,11 +236,118 @@ pub fn parse_release(json: &str) -> Result<Release, String> {
     })
 }
 
-/// The latest release if it's newer than this build.
+/// The latest release if it's newer than this build, with its notes
+/// replaced by what changed since this build: the CHANGELOG entries of every
+/// version in between, read from the release's tag.
 pub fn check() -> Result<Option<Release>, String> {
-    let r = parse_release(&fetch_text(&latest_url())?)?;
+    let mut r = parse_release(&fetch_text(&latest_url())?)?;
     let current = parse_version(current_version()).unwrap_or(Version::ZERO);
-    Ok((r.version > current).then_some(r))
+    if r.version <= current {
+        return Ok(None);
+    }
+    let changelog = fetch_text(&format!("https://raw.githubusercontent.com/{REPO}/{}/CHANGELOG.md", r.tag)).unwrap_or_default();
+    let changes = changes_since(&changelog, &current, &r.version);
+    r.notes = if changes.is_empty() { release_notes_only(&r.notes) } else { changes };
+    Ok(Some(r))
+}
+
+/// The CHANGELOG entries of the versions after `current` up to `latest`,
+/// newest first, as plain text: each version's number, then its sections
+/// (Added, Fixed, …) and their items as bullets.
+pub fn changes_since(changelog: &str, current: &Version, latest: &Version) -> String {
+    let mut out = String::new();
+    let mut take = false;
+    for line in changelog.lines() {
+        if let Some(head) = line.strip_prefix("## ") {
+            // `## [0.38.0] - 2026-12-20`; `## [Unreleased]` isn't a version
+            let v = head.trim_start_matches('[').split([']', ' ']).next().and_then(parse_version);
+            take = v.as_ref().is_some_and(|v| v > current && v <= latest);
+            if let Some(v) = v.filter(|_| take) {
+                if !out.is_empty() {
+                    out.push('\n');
+                }
+                out.push_str(&format!("{v}\n"));
+            }
+            continue;
+        }
+        if !take {
+            continue;
+        }
+        let line = line.trim_end();
+        if let Some(section) = line.strip_prefix("### ") {
+            out.push_str(&format!("{}\n", section.trim()));
+        } else if let Some(item) = line.trim_start().strip_prefix("- ") {
+            let indent = if line.starts_with("  ") { "    " } else { "  " };
+            out.push_str(&format!("{indent}• {}\n", plain(item)));
+        } else if !line.trim().is_empty() && out.ends_with('\n') && !out.is_empty() {
+            // a wrapped item continues on the next line
+            out.pop();
+            out.push_str(&format!(" {}\n", plain(line.trim())));
+        }
+    }
+    out.trim_end().to_string()
+}
+
+/// Markdown emphasis and code marks dropped, for a plain label; links keep
+/// their text.
+fn plain(s: &str) -> String {
+    let s = strip_code_marks(&s.replace("**", ""));
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s.as_str();
+    // [text](url) -> text
+    while let Some(i) = rest.find('[') {
+        let Some(j) = rest[i..].find("](").map(|j| i + j) else { break };
+        let Some(k) = rest[j..].find(')').map(|k| j + k) else { break };
+        out.push_str(&rest[..i]);
+        out.push_str(&rest[i + 1..j]);
+        rest = &rest[k + 1..];
+    }
+    out.push_str(rest);
+    out.replace('*', "")
+}
+
+/// Code spans without their backticks: `` `a` `` -> `a`, and a span of
+/// two backticks keeps a backtick inside it (`` ` `` -> `).
+fn strip_code_marks(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('`') {
+        out.push_str(&rest[..i]);
+        let run = rest[i..].chars().take_while(|&c| c == '`').count();
+        let after = &rest[i + run..];
+        let close = "`".repeat(run);
+        // the closing run of the same length
+        match after.find(&close).filter(|&j| !after[j + run..].starts_with('`')) {
+            Some(j) => {
+                let code = &after[..j];
+                let code = if code.len() > 2 && code.starts_with(' ') && code.ends_with(' ') { &code[1..code.len() - 1] } else { code };
+                out.push_str(code);
+                rest = &after[j + run..];
+            }
+            None => {
+                out.push_str(&rest[i..i + run]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A release's notes without its install instructions, for when the
+/// CHANGELOG can't be read.
+fn release_notes_only(body: &str) -> String {
+    let mut out = Vec::new();
+    let mut skip = false;
+    for line in body.lines() {
+        if let Some(h) = line.strip_prefix("## ") {
+            skip = h.trim().eq_ignore_ascii_case("install");
+        }
+        if !skip {
+            out.push(line);
+        }
+    }
+    out.join("\n").trim().to_string()
 }
 
 /// How this copy of DataBug was installed, which decides how it updates.
@@ -647,6 +754,36 @@ pub fn open_local_file(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whats_new_reads_the_real_changelog() {
+        let changelog = include_str!("../../../CHANGELOG.md");
+        let v = |s: &str| parse_version(s).unwrap();
+        let notes = changes_since(changelog, &v("0.35.0"), &v("0.38.0"));
+        println!("{notes}");
+        for ver in ["0.38.0\n", "0.37.2\n", "0.37.1\n", "0.37.0\n", "0.36.0\n"] {
+            assert!(notes.contains(ver), "{ver}");
+        }
+        assert!(!notes.contains("0.35.0\n") && !notes.contains("Unreleased"));
+        assert!(notes.lines().any(|l| l.starts_with("  • ")));
+        assert!(notes.contains("typing ', \" or ` adds"), "{notes}");
+    }
+
+    #[test]
+    fn whats_new_lists_every_version_since_this_one() {
+        let changelog = "# Changelog\n\n## [Unreleased]\n\n- not released yet\n\n## [0.38.0] - 2026-12-20\n\n### Added\n\n- Query editor: typing `'` adds the closing quote (Settings → *Auto-close quotes*)\n\n## [0.37.2] - 2026-12-20\n\n### Fixed\n\n- Exporting results no longer crashes on Linux\n- A **long** item\n  that wraps, see [the docs](https://example.com)\n\n## [0.37.1] - 2026-12-20\n\n### Fixed\n\n- Older fix\n";
+        let v = |s: &str| parse_version(s).unwrap();
+        assert_eq!(
+            changes_since(changelog, &v("0.37.1"), &v("0.38.0")),
+            "0.38.0\nAdded\n  • Query editor: typing ' adds the closing quote (Settings → Auto-close quotes)\n\n0.37.2\nFixed\n  • Exporting results no longer crashes on Linux\n  • A long item that wraps, see the docs"
+        );
+        // only the newest when one version behind; nothing when up to date
+        assert!(changes_since(changelog, &v("0.37.2"), &v("0.38.0")).starts_with("0.38.0\nAdded"));
+        assert!(!changes_since(changelog, &v("0.37.2"), &v("0.38.0")).contains("0.37.2"));
+        assert_eq!(changes_since(changelog, &v("0.38.0"), &v("0.38.0")), "");
+        // without a CHANGELOG, the release notes lose their install section
+        assert_eq!(release_notes_only("## Install\n\ncurl … | sh\n\n## What's Changed\n* fix by @a"), "## What's Changed\n* fix by @a");
+    }
 
     #[test]
     fn curl_enforces_https_only_protocols() {

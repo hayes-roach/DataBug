@@ -6,6 +6,10 @@ Add a line under **Unreleased** in the same pull request as the change, in the s
 
 ## [Unreleased]
 
+### Changed
+
+- The update window's *What's new* lists the changelog entries of every version since the one you have, instead of the GitHub release text; each release's page on GitHub starts with its changelog entries too
+
 ## [0.38.0] - 2026-12-20
 
 ### Added
